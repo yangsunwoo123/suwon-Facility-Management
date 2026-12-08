@@ -1,353 +1,105 @@
-# 수원대학교 교내 시설관리 어플 — CLAUDE.md
+# 수원대학교 교내 시설관리 앱 — CLAUDE.md
 
-## 프로젝트 개요
+## 개요
+수원대 교내 시설 이상 신고·처리 서비스. 1학기 해커톤 결과물을 2학기 AI 챌린저용으로 전면 리빌드함(2026-11, 브랜치 `semester2-ai`).
+핵심: 사진 1장 AI 신고(Gemini) · 중복 신고 감지 · QR 현장 신고 + GPS 건물 추천 · Supabase 실시간 동기화 + 알림 · 위험도 히트맵 · AI 주간 예방정비 리포트 · AI 공문 초안 · 체육시설 대관.
+2026-11-12 "문서 작성 전면 AI화": 모든 글쓰기 칸(반려 사유·답변·완료 메모·공지·보수신청서·대관 신청·제재 사유·점검 브리핑)에 AI 초안 버튼, 종이 신고서/대관 신청서/참가자 명단 사진 → 필드 자동 입력, 반납 사진 AI 점검. 규칙: AI 미연결이면 템플릿 폴백(초안류) 또는 안내 토스트(사진 읽기류), 초안은 항상 편집 가능 + `DraftMark`로 출처 표시.
 
-수원대학교 해커톤용 교내 시설 이상 신고 시스템.  
-학생/교직원이 교내 시설 파손·전기·수도 등의 문제를 사진과 위치와 함께 신고하면 담당 구역 관리팀이 수신·처리하는 구조.
-
-**로컬 개발 서버:** `http://localhost:5173`  
-**개발 서버 실행:** 프로젝트 루트에서 `npm run dev`  
-**배포 URL:** Cloudflare Pages (GitHub `main` 브랜치 자동 배포)  
-**GitHub:** `https://github.com/yangsunwoo123/suwon-Facility-Management`
-
----
+- 개발: `npm run dev` → http://localhost:5173 · 검증: `npm run build`(tsc -b + vite) / `npm run lint`
+- 배포: Cloudflare Pages ← GitHub `yangsunwoo123/suwon-Facility-Management` `main` (빌드 `npm run build`, 출력 `dist`)
+- 리포트/기획안: Claude Doc (경로·링크는 메모리 참고)
 
 ## 기술 스택
-
-| 항목 | 버전/값 |
-|------|---------|
-| React | 19 |
-| TypeScript | ~6.0 |
-| Vite | 8 |
-| Tailwind CSS | 3.4 |
-| React Router DOM | 7 |
-| 패키지 매니저 | npm |
-
----
-
-## 디자인 시스템 — B "클린 거버넌스" (현재 적용)
-
-가장 최근 세션에서 디자인 방향 B를 선정해 전체 앱에 적용함.
-
-| 토큰 | 값 |
-|------|----|
-| Primary | `#1a56db` (deep blue) |
-| Background | `#f8fafc` (near-white) |
-| Card | `white` + `border-gray-100` |
-| Hero gradient | `#1a56db → #003670` |
-| Heading | `font-extrabold`, `color: #0f172a` |
-| Sub text | `color: #64748b` |
-
-**앱별 accent 색상 (PortalLogin 및 각 앱 PRIMARY 상수)**
-
-| 앱 | 색상 |
-|----|------|
-| UserApp | `#1a56db` |
-| AdminApp | `#1a56db` (기존 초록에서 변경) |
-| DevApp | `#7c3aed` (보라, 다크 터미널 테마 유지) |
-
-**상태 칩 색상**
-
-| 상태 | bg | color |
-|------|----|-------|
-| 접수됨 | `#f3f4f6` | `#6b7280` |
-| 처리중 | `#fef3c7` | `#d97706` |
-| 완료 | `#dcfce7` | `#16a34a` |
-| 보류 | `#fee2e2` | `#dc2626` |
-
-**구역 색상 (campus.ts `ZONES`) — 실제 수원대 관리구역 기준**
-
-| Zone | 이름 | 색상 | 주요 건물 |
-|------|------|------|-----------|
-| A | 1구역 | `#e57c00` | 인문사회융합대학, 미래혁신관, 체육관 |
-| B | 2구역 | `#7c3aed` | 고운첨단과학기술연구원, 혁신공과대학, 제1공학관 |
-| C | 3구역 | `#0f9d58` | 제2·3·4공학관, ACE교육관, 조형관, 학생회관, 디자인아트대학 |
-| D | 4구역 | `#e91e63` | 중앙도서관, 지능형SW융합대학, 사회관, 라이프케어, 벨칸토아트센터 |
-| E | 5구역 | `#1a73e8` | 야외음악당, 음악테크놀로지대학, 아마랜스홀, 기숙사, 경영공학대학 |
-| F | 6구역 | `#607d8b` | 대학본부, 글로벌인재대학, ROTC |
-
-**부서 색상 (campus.ts `DEPARTMENTS`)**
-
-| DepartmentId | 팀명 | 색상 | 담당 범위 |
-|---|---|---|---|
-| `env` | 환경관리팀 | `#1a56db` | 건물 내부 시설 (구역별) |
-| `elec` | 전기팀 | `#d97706` | 전기·전력 (전체 건물) |
-| `fire` | 소방팀 | `#dc2626` | 소방시설 (전체 건물) |
-| `general` | 일반관리팀 | `#16a34a` | 도로·야외환경·계단 등 |
-
----
-
-## 디렉토리 구조
-
-```
-suwon-facility-app/
-├── public/
-│   ├── campus-map.jpg      # 캠퍼스 지도 이미지 (PDF에서 추출한 JPEG)
-│   ├── logo-light.jpg      # 수원대 로고 (밝은 배경용)
-│   └── logo-dark.jpg       # 수원대 로고 (어두운 배경용, 로그인 화면에 사용)
-├── src/
-│   ├── App.tsx             # BrowserRouter + 4개 라우트
-│   ├── main.tsx
-│   ├── apps/
-│   │   ├── LandingPage.tsx # 앱 선택 화면 (/, 3개 카드)
-│   │   ├── UserApp.tsx     # 학생/교직원 앱 (/user)
-│   │   ├── AdminApp.tsx    # 구역 관리자 앱 (/admin)
-│   │   └── DevApp.tsx      # 개발자 콘솔 (/dev)
-│   ├── components/
-│   │   ├── PortalLogin.tsx # 세 앱 공통 포털 로그인 UI
-│   │   └── SuwonLogo.tsx   # 로고 이미지 컴포넌트
-│   └── data/
-│       ├── types.ts        # 공통 타입 (IssueReport, Building, Zone, LogEntry 등)
-│       ├── campus.ts       # 26개 건물 좌표·구역, 카테고리, 상태 설정
-│       ├── mockData.ts     # 8개 신고 Mock + 50개 로그 Mock
-│       └── store.ts        # localStorage 기반 신고 저장소 (앱 간 공유)
-└── CLAUDE.md               # 이 파일
-```
-
----
+Vite 8 · React 19 · TypeScript ~6(strict, `verbatimModuleSyntax` → 타입은 `import type`) · Tailwind 3.4 · React Router 7 · lucide-react 1.x · `@supabase/supabase-js` · `qrcode` · `vite-plugin-pwa`(autoUpdate, 바로가기 `/user?quick=report`).
 
 ## 라우팅
-
 ```
-/       → LandingPage  (앱 선택)
-/user   → UserApp      (학생/교직원)
-/admin  → AdminApp     (구역 관리자)
-/dev    → DevApp       (개발자)
-*       → /로 리다이렉트
-```
-
----
-
-## 로그인 계정 (데모)
-
-| 앱 | 아이디 | 비밀번호 | 비고 |
-|----|--------|----------|------|
-| UserApp | 아무 값 | 아무 값 | `\|\| true` 로 항상 통과 (데모 모드) |
-| AdminApp | `admin` | `1234` | 통합 관리자 (환경관리팀 전체 구역) |
-| AdminApp | `mgr_1` ~ `mgr_6` | `1234` | 환경관리팀 1~6구역 관리자 |
-| AdminApp | `elec_mgr` | `1234` | 전기팀 (전체 건물 전기 신고) |
-| AdminApp | `fire_mgr` | `1234` | 소방팀 (전체 건물 소방 신고) |
-| AdminApp | `general_mgr` | `1234` | 일반관리팀 (도로·야외환경 신고) |
-| AdminApp | `rental` / `rental1` / `rental2` | `1234` | 시설 대관팀 |
-| DevApp | `dev` | `dev2024` | |
-
----
-
-## 각 앱 주요 기능 (현재 구현 상태)
-
-### LandingPage (`/`)
-- 흰 상단바 + 수원대 로고
-- 파란 그라디언트 히어로 카드
-- 3개 앱 카드: User(파랑 `#eff6ff`), Admin(초록 `#f0fdf4`), Dev(보라 `#faf5ff`)
-- 각 카드에 기능 태그 칩 (feature chips)
-
-### UserApp (`/user`)
-- 포털 로그인 → 홈 → 신고 작성 → 내 신고 목록 → 신고 상세
-- **홈 화면 구성:**
-  1. 흰 sticky 헤더 (이름 인사 + 알림 버튼)
-  2. 3개 통계 pill (전체 신고 / 처리중 / 완료)
-  3. 파란 그라디언트 공지사항 배너
-  4. 4개 빠른 신고 카테고리 아이콘 그리드
-  5. **캠퍼스 지도 섹션** (아래 상세 설명)
-  6. 최근 신고 목록 (allReports 기준)
-- **신고 제출 → localStorage 저장 → AdminApp 실시간 반영** (store.ts 경유)
-
-### UserApp — 캠퍼스 지도 (핵심 개선 완료)
-
-```
-[지도 카드]
-├── 구역 필터 탭: 전체 / A / B / C / D / E / F
-│   └── 탭 클릭 → mapZoneFilter state → 해당 구역 건물만 표시
-├── campus-map.jpg 위에 건물 마커 오버레이
-│   ├── 모든 건물: zone 색상 dot + 건물명 pill (흰 배경, rounded-full)
-│   ├── 신고 있는 건물: zone 색상 테두리 + 빨간 animate-ping 펄스 + 빨간 카운트 배지
-│   └── 건물 탭 → 신고 있으면 바텀 시트, 없으면 신고 작성 화면
-└── 구역 범례: A~F 색상 도트 (탭하면 필터 동작) + 신고중(빨강)
-
-[바텀 시트]
-├── 헤더: 건물명 + 구역 배지 (예: "C 학생복지" 초록)
-├── 신고 카드 목록 (카테고리 아이콘, 우선순위 태그, 상태 배지, 위치, 신고자)
-└── "이 건물 시설 신고하기" 버튼
+/          LandingPage
+/user      UserApp  (학생·교직원, 체육시설 대관 SportsBookingApp 포함)
+/midadmin  MiddleAdminApp (구역 중간관리자, 1차 승인/반려)
+/admin     AdminApp  (환경관리팀/전기/소방/일반/대관팀)
+/dev       DevApp    (시스템 콘솔)
+/facility  → /user 로 리다이렉트 (1학기 강의실 대관은 체육 대관과 중복이라 제거)
+*          → /
 ```
 
-**관련 state:**
-```tsx
-const [mapSelected, setMapSelected] = useState<{...} | null>(null);
-const [mapZoneFilter, setMapZoneFilter] = useState('ALL');
-const reportsByBuilding = useMemo(() => ..., [allReports]); // 완료 제외 활성 신고만
+## 디렉토리
+```
+src/
+  App.tsx                 라우트 + <ToastHost/> + initStore()
+  apps/
+    LandingPage.tsx + landing/   (data, Reveal, PhoneMock, DemoAccounts)
+    UserApp.tsx + user/          (HomeScreen, AiReportFlow, ManualReportForm, MyReportsScreen,
+                                  ReportDetailScreen, MapScreen, NoticesScreen, components, utils)
+    SportsBookingApp.tsx         체육시설 대관 (사용자 앱 내부 화면)
+    MiddleAdminApp.tsx + midadmin/ (MidScreens, shared)
+    AdminApp.tsx + admin/        (accounts, utils, shared, AdminShell, Dashboard, ReportList,
+                                  ReportDetail, DocView, Heatmap, WeeklyReport, QrStickers, More, Rental)
+    DevApp.tsx + dev/            (OverviewTab, DataTab, NoticesTab, RentalsTab, useStoreTick)
+  components/
+    PortalLogin.tsx (appType user|mid|admin|dev, demoAccounts) · SuwonLogo.tsx (inverted)
+    ui/  Button, Card/SectionTitle, Badge(Status/Priority/MidStatus/Ai), TopBar/IconButton,
+         BottomNav, Sheet, ToastHost(toast), StatusTimeline, SyncDot, Primitives(Field, Input,
+         Textarea, Segmented, Chip, StatTile, ListRow, EmptyState, Skeleton, Divider)
+  data/   types.ts · campus.ts(26개 건물, 6구역, 4부서) · mockData.ts(15건 시드) · sportsData.ts · store.ts
+  ai/     gemini.ts(호출 계층) · analyzePhoto · duplicates · risk · weeklyReport · gongmun · index
+          drafts.ts(검토 의견·반려/답변/완료 메모·공지·보수신청서·대관 신청·제재 사유·건물 브리핑 초안, 오프라인 템플릿 폴백)
+          extractDocument.ts(종이 신고서/대관 신청서/참가자 명단 사진 → 필드 추출, OCR. AI 미연결 시 null)
+          inspectReturnPhoto.ts(체육시설 반납 사진 청결·훼손 점검 → 제재 사유 추천)
+          공통 UI: admin/shared.tsx `DraftMark`(AI 초안/템플릿 초안 표시 + 다시 작성)
+  lib/    supabase.ts · notify.ts (Notification API + 인앱 토스트)
+  utils/  qr.ts(URL 파라미터 b/f/loc) · docTemplates.ts(공문/양식 HTML)
+  data/geo.ts  건물 위경도(OSM 중심값, approx=추정 4곳) · nearestBuildings / isOnCampus
+  lib/geolocate.ts  Geolocation 래퍼(locate/geoPermissionGranted, 한국어 에러) → user/components LocationSuggest
+supabase/ schema.sql · functions/ai-proxy/index.ts (Gemini 프록시 Edge Function)
 ```
 
-### AdminApp (`/admin`)
-- 포털 로그인 → 대시보드 → 신고 목록 → 신고 상세
-- **흰 sticky 헤더** (구역명 + 로그아웃)
-- 4개 통계 pill (전체 / 접수됨 / 처리중 / 완료)
-- 긴급 신고 있을 때 빨간 배너 표시
-- 2×2 카테고리별 통계 그리드
-- 신고 목록: 파란 필터 탭 (전체 / 접수됨 / 처리중 / 완료 / 보류)
-- `BackBtn` 헬퍼 컴포넌트: 흰 헤더 + SVG 뒤로가기 버튼 재사용
-- 로그인 5초 후 푸시 알림 팝업 시뮬레이션
+## 데이터 흐름
+- `store.ts`: localStorage 우선 + Supabase write-through. 컬렉션 reports/announcements/sports_apps/penalties/suspensions/maintenance_reports.
+  구독은 `onStoreChange(cb, [collections])`, 연결 상태는 `getSyncState/onSyncStateChange`(SyncDot).
+- Supabase 미설정(`VITE_SUPABASE_URL` 비어 있음) → 기기 단독 모드. 설정 시 `documents` 테이블(collection/id/data jsonb) + Realtime, 사진은 Storage 버킷 `report-images`.
+- AI: Edge Function `ai-proxy`(권장) → `VITE_GEMINI_API_KEY` 직접 호출(데모 전용) → 오프라인 규칙 기반 폴백. 모든 AI 기능은 키 없이도 동작해야 함.
+- 알림: 사용자 앱은 내 신고 상태 변경, 관리자/중간관리자 앱은 범위 내 새 신고 → `notify()`.
 
-### DevApp (`/dev`)
-- 포털 로그인 → 시스템 대시보드 → 로그 → 신고 현황 → 구역 관리 → 사용자 관리
-- **대시보드/로그**: 다크 터미널 테마 (`#0f172a` 배경) 유지
-- **서브 화면** (reports/zones/users): 흰 sticky 헤더 + SVG 뒤로가기 버튼
-- `BackBtn` 헬퍼: dark/light 모드 prop 지원
-- 5개 마이크로서비스 헬스 모니터링
-- 라이브 로그: 2초 간격 스트리밍 모드 토글
+## 워크플로
+사용자 신고(midStatus `검토중`; 일반관리팀은 자동 `1차승인`) → 중간관리자 1차승인/반려(반려 시 status `보류`) → 관리자 접수됨→처리중→완료(+보류).
+부서: env(A~F 구역, 환경관리팀) / elec / fire / general. 관리자 범위 계산은 `admin/accounts.ts`의 `scopeReports`.
 
----
+## 디자인 토큰 (tailwind.config.js / index.css) — 2026-12-08 "Expressive Aurora" 리디자인
+리서치 근거: 다크 모드가 기본값(Figma·ABP.IO 2026 트렌드), 굵고 큰 타이포(Figma·Usersnap), 고채도 그라데이션·"도파민 컬러"(Wix), iOS 26 Liquid Glass(콘텐츠 위에 떠 있는 반투명 기능 층, 가독성 우선), Material 3 Expressive(모양 모핑·비대칭 모서리·가변 폰트·스프링 모션).
+역할 색: user `#1a56db` · mid `#7c3aed` · admin `#0f9d58` · dev `#0f172a` · AI 그라데이션(`.ai-gradient`/`.ai-mesh`) · 브랜드 navy `#003670`. 폰트 Pretendard(가변). 모바일 390px `.app-container`(연한 브랜드 메시, 데스크톱 36px 라운드 프레임), 넓은 화면 `.app-container.wide` 1100px. 터치 타깃 44px 이상, `alert/confirm` 금지(Sheet + toast).
+- 다크 오로라 캔버스: `.aurora`(네이비 `--canvas-dark` 위에 `--aurora-a/b/c` 세 색 radial 메시 + 격자, 인라인 style로 역할 색 주입) — 랜딩 전체(`body.dark-canvas` 토글), 로그인 배경, 사용자 홈 히어로(`rounded-b-[40px]`, CTA가 `-mt-12`로 걸쳐 뜸), 관리자 헤더. 중간관리자 히어로는 바이올렛 그라데이션 유지.
+- 다크 위 표면: `.glass-ink`(흰 6% + 블러 + 1px 흰 보더) 카드/칩/내비, `.glass-dock` 하단 독(`BottomNav`는 항상 다크 Liquid Glass, 활성 탭은 역할 색으로 꽉 찬 알약 + 흰 아이콘). 밝은 화면의 고정 요소는 `.glass`.
+- 타이포: 히어로/인사말은 `.display-xl`(weight 800, 자간 -0.045em, 랜딩 h1 46→84px, 홈 인사 36px, 로그인 제목 40px), 섹션 제목 `.display`. 강조어는 `.aurora-text`(시안→바이올렛→핑크) 또는 `.ai-text`.
+- 모양: 큰 모서리(`rounded-xl2` 24 / `xl3` 32 / `xl4` 40, 카드 `rounded-[32px]`), Material 3 Expressive 식 비대칭 `.rounded-leaf`(28/28/28/10)·`.rounded-leaf-r`(홈 빠른실행 타일은 짝홀 번갈아), 장식 `.blob`(모핑 keyframes `morph`는 index.css에 직접 정의 — 블롭에는 항상 `blur-*`를 함께 줘야 소프트웨어 렌더러에서 사각형으로 안 보임).
+- 모션: `.press`(스프링 scale .96), `fade-up`·`pop`·`float`·`drift`·`scan`·`pulse-ring`, `.aurora`는 18s 왕복 흐름. 버튼은 전부 pill + `.sheen`; 다크 배경 전용 variant `light`(흰 바탕)·`glass`. 입력은 채움형(`bg-surface-3` → 포커스 시 흰 배경 + `shadow-ring`).
+- 규약: 독이 떠 있으므로 스크롤 영역은 `pb-28` 이상. 페이지 루트에 `bg-surface`를 깔지 말고 메시 캔버스 노출. Tailwind 불투명도는 기본 스케일(5 단위)만 — `bg-white/92` 같은 값은 생성되지 않음(필요하면 `bg-white/[.96]`). 다크 모드 토글은 미지원(랜딩·로그인·히어로만 다크). 앱 안에 팀명 문자열 금지(푸터는 "University of Suwon"만), 영어 라벨 최소화(로그인 배지도 한글).
 
-## 공통 컴포넌트
+## 데모 계정 (코드 기준, 2026-11-07 확인)
+| 앱 | 아이디 | 비밀번호 |
+|---|---|---|
+| /user | user1 ~ user5 | 1234 |
+| /midadmin | mid_1 ~ mid_6 | 1234 |
+| /admin | admin, mgr_1 ~ mgr_6, elec_mgr, fire_mgr, general_mgr, rental, rental1, rental2 | 1234 또는 admin |
+| /dev | dev, developer | 1234 |
+| 대관 참가자 학번 | sw2024001 ~ sw2024005 | (없음) |
+관리자 로그인 화면 로고 5회 탭 → `/dev`.
 
-### PortalLogin
-```tsx
-<PortalLogin
-  appType="user" | "admin" | "dev"
-  onLogin={(id, pw) => boolean}   // false 반환 시 에러 표시
-  onLogoTap?: () => void          // 로고 탭 핸들러 (옵션)
-/>
-```
-- 흰 상단바 (로고 + 앱 타입 배지)
-- 파란 그라디언트 히어로 섹션
-- 흰 로그인 카드 (appType별 색상 테마)
-- 학번/아이디, 비밀번호(show/hide), 아이디 저장 체크박스
-- 600ms 네트워크 딜레이 시뮬레이션
+## 보안 규칙
+- Gemini API 키는 Edge Function secret `GEMINI_API_KEY` 또는 로컬 `.env.local`(`VITE_GEMINI_API_KEY`)에만. Cloudflare 환경변수에 절대 넣지 않음.
+- `.gitignore`: `*.local`, `.env`, `.env.*`(`.env.example` 제외), `.claude/`.
+- 2026-11-12 보안 점검 반영: `ai-proxy`는 모델 allowlist·CORS origin allowlist(`ALLOWED_ORIGINS` secret)·본문/이미지 크기 상한·IP별 속도 제한·anon 키 헤더 검사·오류 본문 미노출. 키는 `x-goog-api-key` 헤더로만 전송(URL 쿼리 금지). 클라우드에서 온 문자열을 `document.write`/`innerHTML`/`srcDoc`에 넣을 땐 반드시 `esc()`(`utils/docTemplates.ts`) 사용, 미리보기 iframe은 `sandbox=""`. `schema.sql`은 CHECK 제약·버킷 크기/MIME 제한 포함(재실행 가능). 데모 계정 하드코딩·자동 로그인 평문 저장·anon 전체 RLS는 데모용으로 의도적 유지 → 실서비스 전환 시 Supabase Auth + 역할 기반 RLS.
+- 체육 대관 제출 검증(`SportsBookingApp.handleSubmit`): 지난 날짜·2시간 초과·최소 인원·참가자 중복·같은 시설/날짜/시간대 겹침(반려·반납완료 제외) 모두 차단.
 
-### SuwonLogo
-```tsx
-<SuwonLogo size={40} variant="dark" showText={false} />
-// variant: 'light' | 'dark' → /logo-light.jpg or /logo-dark.jpg
-// showText: true → 로고 이미지 + "수원대학교 / UNIVERSITY OF SUWON" 텍스트
-```
-
----
-
-## 데이터 구조 (types.ts)
-
-```ts
-IssueReport {
-  id, title, category, description,
-  buildingId, buildingName, zone,
-  status: '접수됨' | '처리중' | '완료' | '보류',
-  reportedBy, reportedAt, updatedAt,
-  imageUrl?, location?,
-  priority: 'low' | 'medium' | 'high',
-  comments: IssueComment[]
-}
-
-Building { id, name, nameEn, zone, x, y }  // x,y: 지도 내 % 위치
-Zone { id, name, color, buildings[], adminName }
-```
-
----
-
-## 데이터 흐름 (store.ts)
-
-```
-UserApp 신고 제출
-  → storeAddReport(newReport)          // localStorage 저장
-  → window.dispatchEvent('storage')    // 이벤트 발생
-  → AdminApp useEffect 'storage' 핸들러 → 신고 목록 갱신
-```
-
-- `loadReports()`: mockData + localStorage 신고 합쳐서 반환
-- 새로고침 시 localStorage 신고는 유지, mockData는 항상 포함
-
----
-
-## 캠퍼스 구역 & 건물 (campus.ts) — 실제 수원대 관리구역 기준
-
-| Zone | 이름 | 건물 ID 목록 |
-|------|------|-------------|
-| A | 1구역 | human, future, gym |
-| B | 2구역 | research, inno, eng1 |
-| C | 3구역 | eng2, eng3, eng4, ace, formative, student, design |
-| D | 4구역 | library, swfusion, social, lifecare, belcanto |
-| E | 5구역 | outdoor, music, amaranth, dorm, biz |
-| F | 6구역 | main, global, rotc |
-
-전체 26개 건물 — `campus.ts`의 `BUILDINGS` 배열 참고.
-
-## 신고 라우팅 구조 (department 필드)
-
-```
-IssueReport.department:
-  'env'     → 환경관리팀 (zone 필드로 1~6구역 분기)
-  'elec'    → 전기팀     (건물 무관, 전기 전담)
-  'fire'    → 소방팀     (건물 무관, 소방 전담)
-  'general' → 일반관리팀 (야외·도로·계단 등)
-```
-
-UserApp 신고폼: 부서 선택 → 환경관리팀은 건물 선택 필수, 일반관리팀은 건물 선택 생략.
-
----
-
-## 배포 구성
-
-- **플랫폼:** Cloudflare Pages
-- **소스:** GitHub `yangsunwoo123/suwon-Facility-Management` `main` 브랜치
-- **자동 배포:** `main` 브랜치 push 시 자동 빌드 & 배포
-- **빌드 명령:** `npm run build`
-- **출력 디렉토리:** `dist`
-
----
-
-## 최근 세션 변경 이력
-
-### 2026-05-08 — B 디자인 시스템 전면 적용 + 캠퍼스 지도 개선
-**커밋:** `1bb5321`
-
-**변경 파일 6개:**
-
-| 파일 | 주요 변경 내용 |
-|------|--------------|
-| `LandingPage.tsx` | 흰 배경, 파란 히어로 카드, 3앱 카드 (feature chips) |
-| `PortalLogin.tsx` | appType별 색상 테마, 파란 그라디언트 히어로 |
-| `UserApp.tsx` | 홈 전체 리디자인 + 캠퍼스 지도 구역 마커 개선 |
-| `AdminApp.tsx` | 흰 헤더, 파란 필터 탭, BackBtn 컴포넌트, PRIMARY 파랑으로 통일 |
-| `DevApp.tsx` | 다크 대시보드/로그 유지, 서브화면 흰 헤더, BackBtn |
-| `.gitignore` | `.claude/` 디렉토리 제외 |
-
----
-
-## 알려진 버그 & 해결된 이슈
-
-### React Hooks 규칙 위반 (해결됨)
-**증상:** 로그인 성공 후 계속 로그인 화면으로 되돌아감.  
-**원인:** `useState` 선언이 조건부 return 이후에 위치.  
-**해결:** 모든 `useState`를 컴포넌트 함수 최상단(조건문 이전)으로 이동.  
-**재발 방지:** 새 상태 추가 시 반드시 기존 useState 블록 안에 넣을 것.
-
-### TypeScript TS6133 unused variable (해결됨)
-`AdminApp.tsx` 리팩터링 후 `ZONES`, `zone` 미사용 변수 빌드 경고 → import 및 선언 삭제.
-
----
-
-## 개발 시 주의사항
-
-1. **React Hooks Rules** — 모든 `useState`/`useEffect`는 컴포넌트 최상단에, 조건문·루프·조기 return 이전에 선언.
-2. **지도 레이블 좌표** — 건물 `x`, `y`는 `campus-map.jpg` (1200×900 기준) 내 위치(%). 좌표 수정 시 실제 지도 확인 필요.
-3. **이미지 파일** — `public/` 폴더의 이미지는 외부 원본에서 복사한 것. 삭제 시 재복사 필요.
-4. **Mock 데이터** — 실제 DB 없음. `mockData.ts`는 항상 포함, 신규 신고는 localStorage에 저장. 새로고침 시 신규 신고 초기화.
-5. **UserApp 로그인** — 현재 `|| true` 로 어떤 계정도 통과. 데모 목적. 실제 검증 필요 시 제거.
-6. **AdminApp PRIMARY** — 기존 `#0f9d58`(초록)에서 `#1a56db`(파랑)으로 변경됨. 초록이 필요한 경우 명시적으로 zone.color 사용.
-
----
+## 개발 시 주의
+1. Hooks는 컴포넌트 최상단. eslint `react-hooks/set-state-in-effect`·`purity` 규칙 통과 필요(효과 안에서 setState 대신 핸들러/구독 콜백 사용).
+2. 공유 UI는 `components/ui`에서 가져오고 앱별 보조 컴포넌트는 각 `apps/<app>/` 폴더에 둠.
+3. 건물 좌표는 `campus-map.jpg` 기준 %. 수정 시 실제 지도 확인.
+4. 커밋/푸시는 사용자가 요청할 때만.
 
 ## Skill routing
-
 When the user's request matches an available skill, invoke it via the Skill tool. When in doubt, invoke the skill.
-
-Key routing rules:
-- Product ideas/brainstorming → invoke /office-hours
-- Strategy/scope → invoke /plan-ceo-review
-- Architecture → invoke /plan-eng-review
-- Design system/plan review → invoke /design-consultation or /plan-design-review
-- Full review pipeline → invoke /autoplan
-- Bugs/errors → invoke /investigate
-- QA/testing site behavior → invoke /qa or /qa-only
-- Code review/diff check → invoke /review
-- Visual polish → invoke /design-review
-- Ship/deploy/PR → invoke /ship or /land-and-deploy
-- Save progress → invoke /context-save
-- Resume context → invoke /context-restore
+- Product ideas → /office-hours · Strategy → /plan-ceo-review · Architecture → /plan-eng-review
+- Design review → /design-consultation, /plan-design-review, /design-review · Full pipeline → /autoplan
+- Bugs → /investigate · QA → /qa, /qa-only · Code review → /review · Ship → /ship, /land-and-deploy
+- Save/resume context → /context-save, /context-restore

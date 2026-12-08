@@ -2,50 +2,210 @@
 @tailwind components;
 @tailwind utilities;
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+/* ── 디자인 토큰 (2026 리디자인: Soft Glass) ─────────────────────
+   원칙: 보더 대신 그림자·톤 차이로 층을 나누고, 모서리는 크게(24/32px),
+   고정 요소(상단바·하단 독·시트)는 반투명 글라스, 버튼은 필(pill). */
+:root {
+  --ink: #0f172a;
+  --ink-2: #334155;
+  --ink-3: #64748b;
+  --ink-4: #94a3b8;
+  --surface: #ffffff;
+  --surface-2: #f5f7fb;
+  --surface-3: #eceff5;
+  --line: #e8ecf3;
+  --brand: #1a56db;
+  --navy: #003670;
+  --ok: #16a34a;
+  --warn: #d97706;
+  --danger: #dc2626;
+  --ai-from: #6d28d9;
+  --ai-to: #2563eb;
+  --radius: 20px;
+  --radius-lg: 24px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  /* 2026-12 "Expressive Aurora": 어두운 캔버스 + 오로라 메시 (랜딩·로그인·홈 히어로·하단 독) */
+  --canvas-dark: #070b16;
+  --aurora-a: #1a56db;   /* 역할/화면별로 덮어씀 */
+  --aurora-b: #7c3aed;
+  --aurora-c: #06b6d4;
 }
+body.dark-canvas { background: var(--canvas-dark); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { -webkit-text-size-adjust: 100%; }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background: #f0f2f5;
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  background: #e3e7ef;
+  color: var(--ink);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'tnum' 1; /* 숫자 폭 고정 — 통계 카드 정렬 */
+  overscroll-behavior-y: none;
+  letter-spacing: -0.005em;
 }
 
-#root {
-  width: 100%;
-  min-height: 100vh;
-}
+#root { width: 100%; min-height: 100vh; }
 
-/* Mobile-first layout: center content in phone-sized container */
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+input, textarea { -webkit-appearance: none; }
+img { display: block; max-width: 100%; }
+
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
+button:focus:not(:focus-visible) { outline: none; }
+
+/* ── 모바일 프레임 ─────────────────────────────────────────── */
 .app-container {
   max-width: 390px;
   margin: 0 auto;
   min-height: 100vh;
-  background: #fff;
+  min-height: 100dvh;
+  /* 캔버스 위쪽에 아주 연한 브랜드 톤 메시 — 평면적인 회색 배경에서 벗어나게 */
+  background:
+    radial-gradient(640px 300px at 50% -120px, rgba(26, 86, 219, .14), transparent 70%),
+    radial-gradient(420px 260px at 100% 8%, rgba(109, 40, 217, .08), transparent 70%),
+    var(--surface-2);
   position: relative;
-  box-shadow: 0 0 30px rgba(0,0,0,0.15);
+  box-shadow: 0 0 0 1px rgba(15,23,42,0.05), 0 40px 100px -40px rgba(15,23,42,0.35);
 }
 
 @media (min-width: 768px) {
   .app-container {
     margin: 20px auto;
     min-height: calc(100vh - 40px);
-    border-radius: 24px;
+    min-height: calc(100dvh - 40px);
+    border-radius: 36px;
     overflow: hidden;
   }
 }
 
-/* Scrollbar styling */
-::-webkit-scrollbar {
-  width: 4px;
+/* 데스크톱 전용 넓은 레이아웃 (관리자 대시보드 등에서 opt-in) */
+.app-container.wide { max-width: 1100px; }
+
+/* ── 글라스 / 표면 ─────────────────────────────────────────── */
+.glass {
+  background: rgba(255, 255, 255, .72);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
 }
-::-webkit-scrollbar-track {
-  background: #f1f1f1;
+.glass-dark {
+  background: rgba(15, 23, 42, .88);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
 }
-::-webkit-scrollbar-thumb {
-  background: #003670;
-  border-radius: 2px;
+/* 버튼·CTA 윗면 광택 (살짝 입체감) */
+.sheen { position: relative; isolation: isolate; }
+.sheen::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 55%);
+}
+/* 섹션 머리글용 큼직한 디스플레이 서체 */
+.display { letter-spacing: -0.03em; line-height: 1.1; }
+/* 히어로용 초대형 서체 — 가변 폰트 굵기 800, 자간 더 좁게 (2026 "bold type" 트렌드) */
+.display-xl { font-weight: 800; letter-spacing: -0.045em; line-height: .98; text-wrap: balance; }
+
+/* ── 오로라 캔버스 (다크) ────────────────────────────────────
+   iOS 26 Liquid Glass 식 "콘텐츠 위에 떠 있는 기능 층"을 쓰려면 바탕이 풍부해야 해서,
+   어두운 네이비 위에 역할 색 두 개 + 시안 하이라이트를 천천히 흐르게 한다. */
+.aurora {
+  position: relative; isolation: isolate; color: #fff;
+  background-color: var(--canvas-dark);
+  background-image:
+    radial-gradient(60% 50% at 15% 10%, color-mix(in srgb, var(--aurora-a) 55%, transparent), transparent 70%),
+    radial-gradient(50% 45% at 85% 20%, color-mix(in srgb, var(--aurora-b) 45%, transparent), transparent 70%),
+    radial-gradient(45% 40% at 60% 95%, color-mix(in srgb, var(--aurora-c) 32%, transparent), transparent 70%);
+  background-size: 160% 160%;
+  animation: aurora 18s ease-in-out infinite alternate;
+}
+.aurora::before { /* 미세한 격자 — 기술 제품 느낌 */
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .5;
+  background-image: linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse at 50% 0%, #000 20%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 0%, #000 20%, transparent 80%);
+}
+/* 다크 캔버스 위의 글라스 카드 */
+.glass-ink {
+  background: rgba(255,255,255,.06);
+  border: 1px solid rgba(255,255,255,.10);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 20px 50px -30px rgba(0,0,0,.8);
+}
+/* 다크 하단 독 (Liquid Glass) */
+.glass-dock {
+  background: rgba(12, 17, 32, .80);
+  border: 1px solid rgba(255,255,255,.12);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 18px 50px -16px rgba(0,0,0,.65);
+}
+/* 오로라 텍스트 (시안 → 바이올렛 → 핑크) */
+.aurora-text {
+  background: linear-gradient(100deg, #67e8f9 0%, #a78bfa 48%, #f0abfc 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+/* Material 3 Expressive 식 비대칭 모서리 (한 귀만 작게) */
+.rounded-leaf { border-radius: 28px 28px 28px 10px; }
+.rounded-leaf-r { border-radius: 28px 28px 10px 28px; }
+/* 장식용 모핑 블롭 — 키프레임은 Tailwind 유틸리티를 안 써도 나오도록 여기서 직접 정의 */
+.blob { border-radius: 62% 38% 46% 54% / 60% 40% 60% 40%; animation: morph 12s ease-in-out infinite alternate; }
+@keyframes morph {
+  0%   { border-radius: 62% 38% 46% 54% / 60% 40% 60% 40%; transform: rotate(0deg) scale(1); }
+  50%  { border-radius: 40% 60% 58% 42% / 45% 55% 45% 55%; transform: rotate(12deg) scale(1.06); }
+  100% { border-radius: 55% 45% 40% 60% / 60% 42% 58% 40%; transform: rotate(-8deg) scale(.98); }
+}
+@keyframes aurora {
+  0%   { background-position: 0% 0%; }
+  100% { background-position: 100% 100%; }
+}
+
+/* ── 유틸리티 ─────────────────────────────────────────────── */
+.safe-bottom { padding-bottom: calc(var(--safe-bottom) + 12px); }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.press { transition: transform .18s var(--spring), opacity .12s ease, box-shadow .2s ease; }
+.press:active { transform: scale(.96); opacity: .92; }
+.ai-gradient { background: linear-gradient(135deg, var(--ai-from) 0%, var(--ai-to) 100%); }
+/* AI CTA 전용 메시 — 두 색 그라디언트 위에 하이라이트 두 점 */
+.ai-mesh {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(255,255,255,.28), transparent 55%),
+    radial-gradient(80% 70% at 0% 100%, rgba(56,189,248,.45), transparent 60%),
+    linear-gradient(135deg, var(--ai-from) 0%, var(--ai-to) 100%);
+}
+.ai-text { background: linear-gradient(135deg, var(--ai-from), var(--ai-to)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.skeleton {
+  background: linear-gradient(90deg, #eceff5 0px, #f8fafc 40px, #eceff5 80px);
+  background-size: 800px 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+.hairline { box-shadow: inset 0 -1px 0 var(--line); }
+.card { background: var(--surface); border-radius: var(--radius-lg); box-shadow: 0 1px 2px rgba(15,23,42,0.03), 0 4px 14px -6px rgba(15,23,42,0.08); }
+.line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* 랜딩 히어로 배경 질감 */
+.grain::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .35; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ── 스크롤바 ─────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #c7d2e3; border-radius: 2px; }
+
+/* ── 인쇄(QR 스티커·공문) ─────────────────────────────────── */
+@media print {
+  body { background: #fff; }
+  .app-container { max-width: none; box-shadow: none; margin: 0; border-radius: 0; background: #fff; }
+  .no-print { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }

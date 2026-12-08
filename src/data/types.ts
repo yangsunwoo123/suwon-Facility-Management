@@ -5,6 +5,17 @@ export type ZoneId = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 export type DepartmentId = 'env' | 'elec' | 'fire' | 'general';
 // 중간관리자(학과장/조교) 1차 승인 상태
 export type MidApprovalStatus = '검토중' | '1차승인' | '반려';
+export type Priority = 'low' | 'medium' | 'high';
+// 신고 생성 경로: 직접 입력 / AI 사진 분석 / QR 스티커 스캔
+export type ReportSource = 'manual' | 'ai' | 'qr';
+
+/** 신고 시점의 GPS 측위 결과 (건물 자동 추천에 사용, accuracy=m 단위 오차 반경) */
+export interface GeoFix {
+  lat: number;
+  lng: number;
+  accuracy: number;
+  at: string;
+}
 
 export interface Building {
   id: string;
@@ -21,6 +32,22 @@ export interface Zone {
   color: string;
   buildings: string[];
   adminName: string;
+}
+
+/** Gemini 멀티모달 분석 결과 (사진 1장 → 신고서 자동 작성) */
+export interface AiAnalysis {
+  title: string;
+  description: string;
+  category: IssueCategory;
+  department: DepartmentId;
+  priority: Priority;
+  /** 0~1. 0.6 미만이면 UI에서 "확인 필요" 표시 */
+  confidence: number;
+  /** 사진에서 감지된 위험 요소 (예: "노출 전선", "바닥 균열") */
+  hazards: string[];
+  /** 분석에 사용한 모델 ID. 'offline-heuristic'이면 AI 미연결 상태의 규칙 기반 추정 */
+  model: string;
+  analyzedAt: string;
 }
 
 export interface IssueReport {
@@ -42,8 +69,21 @@ export interface IssueReport {
   updatedAt: string;
   imageUrl?: string;
   location?: string;
-  priority: 'low' | 'medium' | 'high';
+  /** QR 스티커에 인쇄된 층 정보 */
+  floor?: string;
+  priority: Priority;
   comments: IssueComment[];
+  // ── 2학기 확장 필드 ──
+  source?: ReportSource;
+  aiAnalysis?: AiAnalysis;
+  /** 중복 감지로 합쳐진 원본 신고 ID */
+  duplicateOf?: string;
+  /** "저도 겪었어요" 누적 수 (중복 신고가 합쳐질 때마다 +1) */
+  duplicateCount?: number;
+  /** 처리 완료 시각 (평균 처리시간 계산용) */
+  resolvedAt?: string;
+  /** GPS로 건물을 추천받아 접수한 경우의 측위 결과 */
+  geo?: GeoFix;
 }
 
 export interface IssueComment {
@@ -63,53 +103,45 @@ export interface Announcement {
   postedAt: string;
 }
 
-export interface LogEntry {
-  id: string;
-  timestamp: string;
-  level: 'INFO' | 'WARN' | 'ERROR' | 'DEBUG';
-  service: string;
-  message: string;
-  userId?: string;
-}
+// ── 예방정비 (위험도 히트맵 + AI 주간 리포트) ─────────────────────────
+export type RiskLevel = 'low' | 'mid' | 'high' | 'critical';
 
-// ── Facility Rental ──────────────────────────────────────────────
-export type FacilityCategory = '강의실' | '세미나실' | '체육관' | '회의실' | '공연장' | '실습실' | '야외';
-export type ApplicationStatus = '검토중' | '승인' | '반려' | '취소';
-
-export interface Facility {
-  id: string;
-  name: string;
+export interface BuildingRisk {
   buildingId: string;
   buildingName: string;
   zone: ZoneId;
-  category: FacilityCategory;
-  capacity: number;
-  floor: string;
-  description: string;
-  rules: string[];
-  features: string[];
-  imageEmoji: string;
-  availableStart: string; // 'HH:MM'
-  availableEnd: string;   // 'HH:MM'
+  /** 0~100 */
+  score: number;
+  level: RiskLevel;
+  openCount: number;
+  highCount: number;
+  /** 미해결 신고의 평균 경과일 */
+  avgAgeDays: number;
+  /** 최근 90일 반복 발생(완료 포함) 건수 */
+  recurrence: number;
+  categories: Partial<Record<IssueCategory, number>>;
+  reasons: string[];
 }
 
-export interface FacilityApplication {
+export interface MaintenanceReport {
   id: string;
-  facilityId: string;
-  facilityName: string;
-  buildingName: string;
-  date: string;       // 'YYYY-MM-DD'
-  startTime: string;  // 'HH:MM'
-  endTime: string;    // 'HH:MM'
-  purpose: string;
-  attendees: number;
-  applicantId: string;
-  applicantName: string;
-  status: ApplicationStatus;
-  appliedAt: string;
-  updatedAt: string;
-  rejectReason?: string;
-  notes?: string;
+  weekStart: string; // YYYY-MM-DD
+  weekEnd: string;
+  generatedAt: string;
+  generatedBy: string;
+  model: string;
+  summary: string;
+  recommendations: string[];
+  hotspots: BuildingRisk[];
+  stats: {
+    newCount: number;
+    resolvedCount: number;
+    openCount: number;
+    highOpenCount: number;
+    avgResolutionHours: number | null;
+    byCategory: Partial<Record<IssueCategory, number>>;
+    byDepartment: Partial<Record<DepartmentId, number>>;
+  };
 }
 
 // ── Sports Facility Rental ───────────────────────────────────────

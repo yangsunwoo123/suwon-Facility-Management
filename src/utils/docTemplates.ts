@@ -1,13 +1,87 @@
 import { ZONES } from '../data/campus';
 import type { IssueReport } from '../data/types';
 
+/** 공문 본문 편집 필드 (AI 초안 또는 관리자 직접 입력). 비우면 기본 템플릿 문장을 사용 */
+export interface GongmunFields {
+  subject: string;
+  /** 줄바꿈으로 구분된 본문 항목. "1. " 같은 번호는 자동 제거 후 다시 매김 */
+  body: string;
+  actions: string[];
+  deadlineDays: number;
+  /** 수신 부서명 (기본: 구역 환경관리팀) */
+  recipient?: string;
+}
+
+/** HTML 이스케이프. 문서 데이터는 다른 기기(클라우드)에서 올 수 있으므로 모든 삽입 값에 적용한다 */
+export function esc(s: unknown): string {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function fmtDate(d: Date): string {
+  return d.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+function bodyItems(body: string): string[] {
+  return body
+    .split(/\n+/)
+    .map(l => l.replace(/^\s*(\d+[.)]|[-•·])\s*/, '').trim())
+    .filter(Boolean);
+}
+
 export function buildGongmunHtml(
   report: IssueReport,
   managerTitle: string,
   managerName: string,
+  fields?: GongmunFields,
 ): string {
-  const today = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+  const now = new Date();
+  const today = fmtDate(now);
   const zone = ZONES.find(z => z.id === report.zone);
+  const priorityLabel = report.priority === 'high' ? '긴급' : report.priority === 'medium' ? '보통' : '낮음';
+  const recipient = fields?.recipient?.trim() || `수원대학교 환경관리과 ${zone?.adminName ?? ''}`;
+  const subject = fields?.subject?.trim() || `${report.title} 시설보수 요청`;
+
+  const detailBlock = `
+          <strong>보수 요청 내용</strong><br>
+          &nbsp;&nbsp;- 위 &nbsp;치: ${esc(report.buildingName)}${report.location ? ' ' + esc(report.location) : ''}<br>
+          &nbsp;&nbsp;- 문제유형: ${esc(report.category)}<br>
+          &nbsp;&nbsp;- 신고일자: ${new Date(report.reportedAt).toLocaleDateString('ko-KR')}<br>
+          &nbsp;&nbsp;- 우선순위: ${priorityLabel}<br>
+          &nbsp;&nbsp;- 상세내용: ${esc(report.description || '별첨 참고')}`;
+
+  let bodyHtml: string;
+  if (fields) {
+    const items = bodyItems(fields.body);
+    const deadlineDays = Math.min(365, Math.max(0, Math.floor(Number(fields.deadlineDays)) || 0));
+    const deadline = new Date(now.getTime() + deadlineDays * 86_400_000);
+    const actions = fields.actions.map(a => a.trim()).filter(Boolean);
+    bodyHtml = `
+      <ol>
+        ${items.map(t => `<li>${esc(t)}</li>`).join('\n        ')}
+        <li>${detailBlock}
+        </li>
+        ${actions.length ? `<li>
+          <strong>요청 조치사항</strong><br>
+          ${actions.map((a, i) => `&nbsp;&nbsp;${['가', '나', '다', '라', '마', '바'][i] ?? i + 1}. ${esc(a)}`).join('<br>\n          ')}
+        </li>` : ''}
+        <li><strong>조치 기한</strong>: 시행일로부터 ${deadlineDays}일 이내 (${fmtDate(deadline)}까지)</li>
+      </ol>`;
+  } else {
+    bodyHtml = `
+      <ol>
+        <li>귀 과의 노고에 감사드립니다.</li>
+        <li>아래와 같이 시설보수를 요청하오니 조치하여 주시기 바랍니다.</li>
+        <li>${detailBlock}
+        </li>
+        <li>상기 사항에 대한 신속한 처리를 부탁드립니다.</li>
+      </ol>`;
+  }
+
   return `<!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -44,33 +118,20 @@ export function buildGongmunHtml(
     </table>
     <table class="meta-table">
       <tr>
-        <td class="lbl">문서번호</td><td>${report.id}-${new Date().getFullYear()}</td>
+        <td class="lbl">문서번호</td><td>${esc(report.id)}-${new Date().getFullYear()}</td>
         <td class="lbl">시행일자</td><td>${today}</td>
       </tr>
-      <tr><td class="lbl">수 신</td><td colspan="3">수원대학교 환경관리과 ${zone?.adminName ?? ''}</td></tr>
-      <tr><td class="lbl">발 신</td><td colspan="3">${managerTitle} (${managerName})</td></tr>
-      <tr><td class="lbl">제 목</td><td colspan="3">${report.title} 시설보수 요청</td></tr>
+      <tr><td class="lbl">수 신</td><td colspan="3">${esc(recipient)}</td></tr>
+      <tr><td class="lbl">발 신</td><td colspan="3">${esc(managerTitle)} (${esc(managerName)})</td></tr>
+      <tr><td class="lbl">제 목</td><td colspan="3">${esc(subject)}</td></tr>
     </table>
     <div class="body-title">- 아 래 -</div>
-    <div class="body-content">
-      <ol>
-        <li>귀 과의 노고에 감사드립니다.</li>
-        <li>아래와 같이 시설보수를 요청하오니 조치하여 주시기 바랍니다.</li>
-        <li>
-          <strong>보수 요청 내용</strong><br>
-          &nbsp;&nbsp;- 위 &nbsp;치: ${report.buildingName}${report.location ? ' ' + report.location : ''}<br>
-          &nbsp;&nbsp;- 문제유형: ${report.category}<br>
-          &nbsp;&nbsp;- 신고일자: ${new Date(report.reportedAt).toLocaleDateString('ko-KR')}<br>
-          &nbsp;&nbsp;- 우선순위: ${report.priority === 'high' ? '긴급' : report.priority === 'medium' ? '보통' : '낮음'}<br>
-          &nbsp;&nbsp;- 상세내용: ${report.description || '별첨 참고'}
-        </li>
-        <li>상기 사항에 대한 신속한 처리를 부탁드립니다.</li>
-      </ol>
+    <div class="body-content">${bodyHtml}
     </div>
     <div class="seal-area">
       ${today}<br>
-      수원대학교 ${managerTitle}<br>
-      담당자: ${managerName} <span class="seal-box">직인</span>
+      수원대학교 ${esc(managerTitle)}<br>
+      담당자: ${esc(managerName)} <span class="seal-box">직인</span>
     </div>
   </div>
 </div>
@@ -78,12 +139,28 @@ export function buildGongmunHtml(
 </html>`;
 }
 
+/** 시설보수신청서 편집 필드 (AI 초안 또는 관리자 직접 입력). 비우면 신고 내용을 그대로 사용 */
+export interface FormFields {
+  title: string;
+  description: string;
+  requestedWork: string[];
+  note: string;
+  contact?: string;
+}
+
 export function buildFormHtml(
   report: IssueReport,
   managerTitle: string,
   managerName: string,
+  fields?: FormFields,
 ): string {
   const today = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+  const title = fields?.title?.trim() || report.title;
+  const description = fields?.description?.trim() || report.description || '';
+  const work = (fields?.requestedWork ?? []).map(w => w.trim()).filter(Boolean);
+  const note = fields?.note?.trim() ?? '';
+  const contact = fields?.contact?.trim() ?? '';
+  const nl = (s: string) => esc(s).replace(/\n/g, '<br>');
   return `<!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -108,17 +185,19 @@ export function buildFormHtml(
   <h1>시 설 보 수 신 청 서</h1>
   <div class="section-title">■ 신청 기본 정보</div>
   <table>
-    <tr><td class="lbl">신청일자</td><td>${today}</td><td class="lbl">문서번호</td><td>${report.id}</td></tr>
-    <tr><td class="lbl">신청부서</td><td colspan="3">${managerTitle}</td></tr>
-    <tr><td class="lbl">신청담당자</td><td>${managerName}</td><td class="lbl">연락처</td><td></td></tr>
+    <tr><td class="lbl">신청일자</td><td>${today}</td><td class="lbl">문서번호</td><td>${esc(report.id)}</td></tr>
+    <tr><td class="lbl">신청부서</td><td colspan="3">${esc(managerTitle)}</td></tr>
+    <tr><td class="lbl">신청담당자</td><td>${esc(managerName)}</td><td class="lbl">연락처</td><td>${esc(contact)}</td></tr>
   </table>
   <div class="section-title">■ 보수 요청 내용</div>
   <table>
-    <tr><td class="lbl">보수 건명</td><td colspan="3">${report.title}</td></tr>
-    <tr><td class="lbl">보수 위치</td><td>${report.buildingName}</td><td class="lbl">세부 위치</td><td>${report.location || '-'}</td></tr>
-    <tr><td class="lbl">문제 유형</td><td>${report.category}</td><td class="lbl">우선순위</td><td>${report.priority === 'high' ? '긴급' : report.priority === 'medium' ? '보통' : '낮음'}</td></tr>
-    <tr><td class="lbl">최초 신고일</td><td>${new Date(report.reportedAt).toLocaleDateString('ko-KR')}</td><td class="lbl">신고자</td><td>${report.reportedBy}</td></tr>
-    <tr><td class="lbl">상세 내용</td><td colspan="3" style="height:40mm;vertical-align:top;padding:6px;">${report.description || ''}</td></tr>
+    <tr><td class="lbl">보수 건명</td><td colspan="3">${esc(title)}</td></tr>
+    <tr><td class="lbl">보수 위치</td><td>${esc(report.buildingName)}</td><td class="lbl">세부 위치</td><td>${esc(report.location || '-')}</td></tr>
+    <tr><td class="lbl">문제 유형</td><td>${esc(report.category)}</td><td class="lbl">우선순위</td><td>${report.priority === 'high' ? '긴급' : report.priority === 'medium' ? '보통' : '낮음'}</td></tr>
+    <tr><td class="lbl">최초 신고일</td><td>${new Date(report.reportedAt).toLocaleDateString('ko-KR')}</td><td class="lbl">신고자</td><td>${esc(report.reportedBy)}</td></tr>
+    <tr><td class="lbl">상세 내용</td><td colspan="3" style="height:${work.length || note ? 28 : 40}mm;vertical-align:top;padding:6px;line-height:1.7;">${nl(description)}</td></tr>${work.length ? `
+    <tr><td class="lbl">요청 작업</td><td colspan="3" style="vertical-align:top;padding:6px;line-height:1.7;">${work.map((w, i) => `${i + 1}. ${esc(w)}`).join('<br>')}</td></tr>` : ''}${note ? `
+    <tr><td class="lbl">비고</td><td colspan="3" style="padding:6px;">${nl(note)}</td></tr>` : ''}
   </table>
   <div class="section-title">■ 서명란</div>
   <table class="sign-table">

@@ -1,13 +1,26 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { loadSportsApplications, addSportsApplication, updateSportsApplication, getUserPenalties, isUserSuspended } from '../data/store';
+/**
+ * 스포츠 시설 대관 — 캘린더 · 신청 · 내 신청 · 서명/PDF · 반납 · 제재 내역
+ * (UI 키트 기반 리스타일. 데이터 구조·검증 규칙·PDF 출력 로직은 기존과 동일)
+ */
+import { useState, useEffect, useRef, useCallback, type ReactNode } from 'react';
+import {
+  AlertTriangle, Calendar as CalendarIcon, Camera, Check, ChevronLeft, ChevronRight, Clock, Eraser, FileText,
+  Inbox, PenLine, Plus, Printer, ShieldAlert, X, Sparkles, ScanLine, Users,
+} from 'lucide-react';
+import { Badge, Button, Card, Chip, EmptyState, Field, IconButton, Input, SectionTitle, Textarea, TopBar } from '../components/ui';
+import { loadSportsApplications, addSportsApplication, updateSportsApplication, getUserPenalties, isUserSuspended, onStoreChange } from '../data/store';
 import { SPORTS_FACILITIES, FACILITY_MIN_PARTICIPANTS, VALID_USER_IDS } from '../data/sportsData';
-import type { SportsApplication, SportsFacilityId, Penalty } from '../data/types';
+import { toast } from '../lib/notify';
+import { esc } from '../utils/docTemplates';
+import { aiAvailable, compressImage, draftRentalApplication, extractRentalFormFromImage, extractParticipantsFromImage, inspectReturnPhoto, type ReturnInspection } from '../ai';
+import type { SportsApplication, SportsFacilityId, Penalty, SportsAppStatus } from '../data/types';
 
 type Screen = 'calendar' | 'apply' | 'myapps' | 'appdetail' | 'sign' | 'return' | 'penalties';
+type PStatus = 'valid' | 'invalid' | 'empty';
 
 const PRIMARY = '#1a56db';
 
-const STATUS_CFG: Record<string, { color: string; bg: string }> = {
+const STATUS_CFG: Record<SportsAppStatus, { color: string; bg: string }> = {
   '대기':    { color: '#d97706', bg: '#fef3c7' },
   '승인':    { color: '#059669', bg: '#d1fae5' },
   '반려':    { color: '#dc2626', bg: '#fee2e2' },
@@ -38,10 +51,51 @@ function getFirstDow(y: number, m: number) { return new Date(y, m, 1).getDay(); 
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 
 // ── PDF print ────────────────────────────────────────────────────
-function printPDF(app: SportsApplication, sig: string) {
-  const facilityTitle = app.facilityName.includes('테니스') ? '테니스장 사용 승인서' : '풋살구장 사용 승인서';
+/** 서명은 캔버스에서 만든 data:image/png 만 허용. 다른 값(클라우드에서 온 임의 문자열 등)은 빈 이미지로 대체 */
+const SAFE_IMAGE_DATA_URL = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+function safeImageSrc(src: string): string {
+  return SAFE_IMAGE_DATA_URL.test(src) && src.length < 2_000_000 ? src : 'data:,';
+}
+
+/** 기기 로컬 날짜 'YYYY-MM-DD' (toISOString은 UTC라 밤 9시 이후 날짜가 하루 어긋남) */
+function localYmd(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** 사진에서 읽은 시설 힌트 → 시설. 키워드 우선, 없으면 null */
+function matchFacility(hint?: string | null) {
+  const h = (hint ?? '').replace(/\s/g, '');
+  if (!h) return null;
+  if (/테니스/.test(h)) return SPORTS_FACILITIES.find(f => f.id === 'tennis') ?? null;
+  if (/법정|법대/.test(h)) return SPORTS_FACILITIES.find(f => f.id === 'futsal-law') ?? null;
+  if (/대운동장|운동장|풋살/.test(h)) return SPORTS_FACILITIES.find(f => f.id === 'futsal-main') ?? null;
+  return SPORTS_FACILITIES.find(f => h.includes(f.name.replace(/\s/g, ''))) ?? null;
+}
+
+/** 'YYYY-MM-DD' → 'YYYY년 M월 D일' (형식이 다르면 원문 그대로) */
+function fmtKoDate(s: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  return m ? `${m[1]}년 ${Number(m[2])}월 ${Number(m[3])}일` : s;
+}
+
+function printPDF(appRaw: SportsApplication, sigRaw: string) {
+  // 신청 데이터는 다른 기기(클라우드)에서 올 수 있으므로 document.write 전에 모든 값을 이스케이프한다
+  const app = {
+    teamName: esc(appRaw.teamName), facilityName: esc(appRaw.facilityName),
+    rentalDate: esc(appRaw.rentalDate), rentalStartTime: esc(appRaw.rentalStartTime), rentalEndTime: esc(appRaw.rentalEndTime),
+    participantCount: Math.max(0, Math.floor(Number(appRaw.participantCount)) || 0),
+    applicantId: esc(appRaw.applicantId), applicantName: esc(appRaw.applicantName), applicantPhone: esc(appRaw.applicantPhone),
+    department: esc(appRaw.department), participantNotes: esc(appRaw.participantNotes || ''),
+    applicationDate: esc(fmtKoDate(String(appRaw.applicationDate ?? ''))),
+    id: esc(appRaw.id),
+  };
+  const sig = safeImageSrc(sigRaw);
+  const facilityTitle = appRaw.facilityName.includes('테니스') ? '테니스장 사용 승인서' : '풋살구장 사용 승인서';
   const win = window.open('', '_blank');
-  if (!win) { alert('팝업이 차단되었습니다. 팝업 허용 후 다시 시도해주세요.'); return; }
+  if (!win) {
+    toast({ title: '팝업이 차단되었어요', body: '브라우저에서 팝업을 허용한 뒤 다시 시도해주세요', tone: 'warning' });
+    return;
+  }
   win.document.write(`<!DOCTYPE html>
 <html><head><meta charset="UTF-8"><title>${facilityTitle}</title>
 <style>
@@ -84,13 +138,13 @@ td{word-break:break-all}
 <tr><th>참가예정인원</th><td>${app.participantCount}명</td><th>신청자 사번/학번</th><td>${app.applicantId}</td></tr>
 <tr><th>신청자성명</th><td>${app.applicantName}</td><th>신청자 연락처</th><td>${app.applicantPhone}</td></tr>
 <tr><th>소속 학과/부서명</th><td colspan="3">${app.department}</td></tr>
-<tr><th>비고</th><td colspan="2" class="notes-td">${(app.participantNotes || '').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</td><td class="stamp-cell">승인</td></tr>
+<tr><th>비고</th><td colspan="2" class="notes-td">${app.participantNotes}</td><td class="stamp-cell">승인</td></tr>
 </table>
 <p class="approve-text">위와 같이 ${app.facilityName} 사용을 승인합니다.</p>
 <div class="sign-row">
   <div class="sign-left">수 원 대 학 교 총 장 귀 하</div>
   <div class="sign-right">
-    <p>${app.applicationDate.replace(/-/g, '년 ').replace('-', '월 ')}일</p>
+    <p>${app.applicationDate}일</p>
     <p>신청인(대표자) &nbsp;&nbsp; ${app.applicantName} &nbsp; (인)</p>
     <img src="${sig}" alt="서명" style="width:50mm;height:20mm;border:1px solid #999;object-fit:contain;background:#fff;margin-top:2mm"/>
   </div>
@@ -107,17 +161,43 @@ td{word-break:break-all}
   setTimeout(() => win.print(), 400);
 }
 
-// ── BackBtn ───────────────────────────────────────────────────────
-function BackBtn({ onBack, label }: { onBack: () => void; label: string }) {
+// ── Small presentational helpers ─────────────────────────────────
+const selectCls = 'w-full h-12 bg-white border border-line rounded-xl px-3.5 text-[15px] text-ink transition focus:border-brand-500 focus:shadow-ring focus:outline-none disabled:bg-surface-3 disabled:text-ink-3 appearance-none';
+
+function StatusPill({ status, size = 'sm' }: { status: SportsAppStatus; size?: 'xs' | 'sm' }) {
+  const c = STATUS_CFG[status];
+  return <Badge color={c.color} bg={c.bg} size={size} dot>{status}</Badge>;
+}
+
+/** 여러 컨트롤을 묶는 라벨 그룹 (kit Field는 <label>이라 단일 입력 전용) */
+function Group({ label, required, hint, children }: { label: string; required?: boolean; hint?: string; children: ReactNode }) {
   return (
-    <div className="sticky top-0 z-10 bg-white border-b border-gray-100 px-4 py-3.5 flex items-center gap-3">
-      <button onClick={onBack} className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: '#f1f5f9' }}>
-        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="#374151" strokeWidth="2.5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-        </svg>
-      </button>
-      <span className="font-bold text-base" style={{ color: '#0f172a' }}>{label}</span>
+    <div>
+      <p className="mb-1.5 text-[12.5px] font-bold text-ink-2">{label}{required && <span className="text-danger ml-0.5">*</span>}</p>
+      {children}
+      {hint && <p className="mt-1 text-xs text-ink-4">{hint}</p>}
     </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="flex items-start gap-3 py-2.5 border-b border-line last:border-0">
+      <span className="w-24 shrink-0 text-[12.5px] font-semibold text-ink-4">{label}</span>
+      <span className="flex-1 text-[13.5px] text-ink font-medium break-words">{value}</span>
+    </div>
+  );
+}
+
+function PenaltyButton({ count, onClick }: { count: number; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="press h-9 px-3 rounded-full text-[12.5px] font-bold inline-flex items-center gap-1"
+      style={count > 0 ? { background: '#fee2e2', color: '#dc2626' } : { background: '#f1f5f9', color: '#64748b' }}
+    >
+      <ShieldAlert size={14} />제재{count > 0 ? ` ${count}` : ''}
+    </button>
   );
 }
 
@@ -179,17 +259,15 @@ function SignaturePad({ onSave, onCancel }: { onSave: (dataUrl: string) => void;
   };
 
   return (
-    <div className="flex flex-col items-center gap-4">
-      <p className="text-sm text-center" style={{ color: '#64748b' }}>
-        아래 서명란에 손가락 또는 마우스로 서명하세요
-      </p>
-      <div className="relative w-full rounded-2xl overflow-hidden border-2" style={{ borderColor: PRIMARY }}>
+    <div className="flex flex-col gap-3">
+      <p className="text-[13px] text-center text-ink-3">아래 서명란에 손가락 또는 마우스로 서명하세요</p>
+      <div className="relative w-full rounded-xl2 overflow-hidden border-2 bg-[#fafcff]" style={{ borderColor: PRIMARY }}>
         <canvas
           ref={canvasRef}
           width={680}
           height={200}
-          className="w-full touch-none"
-          style={{ background: '#fafcff', cursor: 'crosshair' }}
+          className="w-full touch-none block"
+          style={{ cursor: 'crosshair' }}
           onMouseDown={startDraw}
           onMouseMove={draw}
           onMouseUp={endDraw}
@@ -198,21 +276,25 @@ function SignaturePad({ onSave, onCancel }: { onSave: (dataUrl: string) => void;
           onTouchMove={draw}
           onTouchEnd={endDraw}
         />
-        <div className="absolute bottom-2 right-3 text-xs" style={{ color: '#c7d2fe' }}>서명</div>
+        {isEmpty && (
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[15px] font-bold text-brand-200 select-none">
+            여기에 서명
+          </span>
+        )}
+        <span className="absolute bottom-2 right-3 text-[11px] font-bold text-brand-200">서명</span>
       </div>
-      <div className="flex gap-2 w-full">
-        <button onClick={clear} className="flex-1 py-2.5 rounded-xl text-sm font-bold" style={{ background: '#f1f5f9', color: '#64748b' }}>
-          다시 서명
-        </button>
-        <button
+      <div className="flex gap-2">
+        <Button variant="secondary" icon={<Eraser size={16} />} onClick={clear} className="flex-1">다시 서명</Button>
+        <Button
+          icon={<Printer size={16} />}
+          disabled={isEmpty}
           onClick={() => !isEmpty && onSave(canvasRef.current!.toDataURL())}
-          className="flex-2 flex-1 py-2.5 rounded-xl text-sm font-bold text-white"
-          style={{ background: isEmpty ? '#94a3b8' : PRIMARY, flex: 2 }}
+          className="flex-[2]"
         >
-          서명 완료 → 신청서 출력
-        </button>
+          서명 완료 · 신청서 출력
+        </Button>
       </div>
-      <button onClick={onCancel} className="text-xs" style={{ color: '#94a3b8' }}>취소</button>
+      <Button variant="ghost" size="sm" onClick={onCancel}>취소</Button>
     </div>
   );
 }
@@ -221,7 +303,7 @@ function SignaturePad({ onSave, onCancel }: { onSave: (dataUrl: string) => void;
 export default function SportsBookingApp({ onBack, userName }: { onBack: () => void; userName: string }) {
   // All state at top (React Hooks rule)
   const [screen, setScreen]           = useState<Screen>('calendar');
-  const [apps, setApps]               = useState<SportsApplication[]>([]);
+  const [apps, setApps]               = useState<SportsApplication[]>(() => loadSportsApplications());
   const [selectedApp, setSelectedApp] = useState<SportsApplication | null>(null);
   const [calYear, setCalYear]         = useState(() => new Date().getFullYear());
   const [calMonth, setCalMonth]       = useState(() => new Date().getMonth());
@@ -241,37 +323,43 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
   const [fCount, setFCount]           = useState('');
   const [fNotes, setFNotes]           = useState('');
   const [fError, setFError]           = useState('');
+  const [fAppNum, setFAppNum]         = useState('');
   const [returnPhotoUrl, setReturnPhotoUrl] = useState('');
+  const [aiHint, setAiHint]           = useState('');
+  const [aiBusy, setAiBusy]           = useState<'' | 'draft' | 'scan' | 'list'>('');
+  const [aiDraftModel, setAiDraftModel] = useState('');
+  const [inspection, setInspection]   = useState<ReturnInspection | null>(null);
+  const [inspecting, setInspecting]   = useState(false);
 
   // Penalty / suspension state
-  const [isSuspended, setIsSuspended] = useState(false);
-  const [userPenalties, setUserPenalties] = useState<Penalty[]>([]);
+  const [isSuspended, setIsSuspended] = useState(() => isUserSuspended(userName));
+  const [userPenalties, setUserPenalties] = useState<Penalty[]>(() => getUserPenalties(userName));
   const [participants, setParticipants] = useState<string[]>([]);
-  const [participantStatuses, setParticipantStatuses] = useState<Array<'valid' | 'invalid' | 'empty'>>([]);
+  const [participantStatuses, setParticipantStatuses] = useState<PStatus[]>([]);
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = localYmd();
 
-  // Load / listen for changes
+  // Listen for store changes (same-tab + cross-tab)
   useEffect(() => {
     const refresh = () => {
       setApps(loadSportsApplications());
       setIsSuspended(isUserSuspended(userName));
       setUserPenalties(getUserPenalties(userName));
     };
-    refresh();
+    const unsub = onStoreChange(refresh, ['sports_apps', 'penalties', 'suspensions']);
     window.addEventListener('storage', refresh);
-    return () => window.removeEventListener('storage', refresh);
+    return () => { unsub(); window.removeEventListener('storage', refresh); };
   }, [userName]);
 
   // Reset participant fields when facility changes
-  useEffect(() => {
-    if (!fFacility) { setParticipants([]); setParticipantStatuses([]); return; }
-    const min = FACILITY_MIN_PARTICIPANTS[fFacility] ?? 1;
-    const newP = Array.from({ length: min }, (_, i) => i === 0 ? userName : '');
-    const newS: Array<'valid' | 'invalid' | 'empty'> = Array.from({ length: min }, (_, i) => i === 0 ? 'valid' : 'empty');
-    setParticipants(newP);
-    setParticipantStatuses(newS);
-  }, [fFacility, userName]);
+  const selectFacility = (id: SportsFacilityId | '') => {
+    setFFacility(id);
+    setFError('');
+    if (!id) { setParticipants([]); setParticipantStatuses([]); return; }
+    const min = FACILITY_MIN_PARTICIPANTS[id] ?? 1;
+    setParticipants(Array.from({ length: min }, (_, i) => (i === 0 ? userName : '')));
+    setParticipantStatuses(Array.from({ length: min }, (_, i) => (i === 0 ? 'valid' : 'empty')));
+  };
 
   const myApps = apps.filter(a => a.applicantId === userName);
 
@@ -298,16 +386,122 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
 
   // ── Open apply pre-filled with date ──────────────────────────
   const openApply = (date?: string) => {
+    selectFacility('');
+    setFTeamName(''); setFPhone('');
     setFRentalDate(date ?? '');
-    setFStartTime('');
-    setFEndTime('');
+    setFStartTime(''); setFEndTime('');
+    setFEventName(''); setFReason(''); setFDept(''); setFCount(''); setFNotes('');
+    setAiHint(''); setAiDraftModel(''); setAiBusy('');
     setFError('');
+    setFAppNum(`SA-${Date.now().toString().slice(-6)}`);
     setScreen('apply');
   };
 
   // Computed values for apply screen
   const allParticipantsValid = !fFacility || participants.every((_, i) => participantStatuses[i] === 'valid');
   const minParticipants = fFacility ? (FACILITY_MIN_PARTICIPANTS[fFacility] ?? 1) : 0;
+
+  // ── AI 도우미 ──────────────────────────────────────────────────
+  const facilityName = SPORTS_FACILITIES.find(f => f.id === fFacility)?.name ?? '';
+
+  /** 요점 한 줄 → 행사명·신청사유·비고 초안 */
+  const runRentalDraft = async () => {
+    setAiBusy('draft');
+    try {
+      const d = await draftRentalApplication({ facilityName: facilityName || '풋살장', teamName: fTeamName, department: fDept, count: Number(fCount) || undefined, hint: aiHint });
+      setFEventName(d.eventName); setFReason(d.reason);
+      if (!fNotes.trim() && d.participantNotes) setFNotes(d.participantNotes);
+      setAiDraftModel(d.model); setFError('');
+      const offline = d.model.startsWith('offline');
+      toast({ title: offline ? '템플릿으로 채웠어요' : 'AI가 신청 내용을 작성했어요', body: '행사명·사유를 확인하고 수정하세요', tone: offline ? 'info' : 'ai' });
+    } finally {
+      setAiBusy('');
+    }
+  };
+
+  /** 추출된 참가자 목록을 입력칸(2번째부터)과 비고에 반영 */
+  const applyParticipants = (list: { name: string; id: string }[], base?: { p: string[]; s: PStatus[] }) => {
+    const ids = [...new Set(list.map(p => p.id.trim()).filter(Boolean))];
+    let filled = 0;
+    const newP = [...(base?.p ?? participants)];
+    const newS = [...(base?.s ?? participantStatuses)];
+    for (const id of ids) {
+      const slot = newP.findIndex((v, i) => i > 0 && !v);
+      if (slot < 0) break;
+      newP[slot] = id;
+      newS[slot] = VALID_USER_IDS.has(id) ? 'valid' : 'invalid';
+      filled++;
+    }
+    if (filled) { setParticipants(newP); setParticipantStatuses(newS); }
+    const names = list.filter(p => p.name).map(p => `${p.name}${p.id ? `(${p.id})` : ''}`).join(', ');
+    if (names) setFNotes(prev => prev.trim() ? `${prev.trim()}
+${names}` : names);
+    return { filled, unknown: ids.filter(id => !VALID_USER_IDS.has(id)).length };
+  };
+
+  /** 종이 신청서 사진 → 폼 전체 */
+  const onScanForm = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!aiAvailable()) { toast({ title: 'AI 미연결', body: '신청서 사진 읽기는 AI 연결 시에만 가능해요', tone: 'info' }); return; }
+    setAiBusy('scan');
+    try {
+      const ex = await extractRentalFormFromImage(await compressImage(file, 1600, 0.85));
+      if (!ex || !ex.rawText) { toast({ title: '글자를 읽지 못했어요', body: '더 밝고 선명하게 찍어 다시 시도해 주세요', tone: 'danger' }); return; }
+      const fac = matchFacility(ex.facilityHint);
+      let base: { p: string[]; s: PStatus[] } | undefined;
+      if (fac && fac.id !== fFacility) {
+        selectFacility(fac.id);
+        const min = FACILITY_MIN_PARTICIPANTS[fac.id] ?? 1;
+        base = { p: Array.from({ length: min }, (_, i) => (i === 0 ? userName : '')), s: Array.from({ length: min }, (_, i) => (i === 0 ? 'valid' : 'empty')) };
+      }
+      if (ex.teamName) setFTeamName(ex.teamName);
+      if (ex.phone) handlePhone(ex.phone);
+      if (ex.rentalDate && ex.rentalDate >= today) setFRentalDate(ex.rentalDate);
+      if (ex.startTime && TIME_SLOTS.includes(ex.startTime)) { setFStartTime(ex.startTime); setFEndTime(ex.endTime && TIME_SLOTS.includes(ex.endTime) ? ex.endTime : ''); }
+      if (ex.eventName) setFEventName(ex.eventName);
+      if (ex.reason) setFReason(ex.reason);
+      if (ex.department) setFDept(ex.department);
+      if (ex.participantCount) setFCount(String(ex.participantCount));
+      if (ex.notes) setFNotes(ex.notes);
+      if (ex.participants.length) applyParticipants(ex.participants, base);
+      setFError('');
+      toast({ title: '신청서 내용을 불러왔어요', body: ex.confidence < 0.6 ? '인식 정확도가 낮아요. 항목을 꼭 확인하세요' : '빠진 항목만 채우면 돼요', tone: 'ai' });
+    } finally {
+      setAiBusy('');
+    }
+  };
+
+  /** 참가자 명단·학생증 사진 → 참가자 아이디 */
+  const onScanList = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!aiAvailable()) { toast({ title: 'AI 미연결', body: '명단 사진 읽기는 AI 연결 시에만 가능해요', tone: 'info' }); return; }
+    setAiBusy('list');
+    try {
+      const ex = await extractParticipantsFromImage(await compressImage(file, 1600, 0.85));
+      if (!ex || ex.participants.length === 0) { toast({ title: '명단을 읽지 못했어요', body: '이름과 학번이 잘 보이게 찍어 주세요', tone: 'danger' }); return; }
+      const { filled, unknown } = applyParticipants(ex.participants);
+      toast({ title: `${ex.participants.length}명을 읽었어요`, body: `${filled}명 입력${unknown ? ` · 미등록 아이디 ${unknown}명` : ''} · 비고에 이름을 적었어요`, tone: 'ai' });
+    } finally {
+      setAiBusy('');
+    }
+  };
+
+  /** 반납 사진 사전 점검 */
+  const runInspection = async () => {
+    if (!returnPhotoUrl || !selectedApp) return;
+    setInspecting(true);
+    try {
+      const res = await inspectReturnPhoto(returnPhotoUrl, selectedApp.facilityName);
+      setInspection(res);
+      if (res.model === 'offline') toast({ title: 'AI 미연결', body: '관리팀이 사진을 직접 확인해요', tone: 'info' });
+    } finally {
+      setInspecting(false);
+    }
+  };
 
   // ── Submit ─────────────────────────────────────────────────────
   const handleSubmit = () => {
@@ -323,18 +517,39 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
       setFError('모든 필수 항목을 입력해주세요.');
       return;
     }
+    if (fRentalDate < today) {
+      setFError('지난 날짜에는 신청할 수 없어요.');
+      return;
+    }
     if (fStartTime >= fEndTime) {
-      setFError('종료 시간은 시작 시간보다 늦어야 합니다.');
+      setFError('종료 시간은 시작 시간보다 늦어야 해요.');
       return;
     }
     const dur = timeToMin(fEndTime) - timeToMin(fStartTime);
     if (dur > 120) {
-      setFError('1일 2시간 이상 신청할 수 없습니다.');
+      setFError('하루 사용 시간은 2시간을 초과할 수 없어요.');
       return;
     }
     const cnt = parseInt(fCount, 10);
     if (isNaN(cnt) || cnt < 1) {
       setFError('참가 인원을 올바르게 입력해주세요.');
+      return;
+    }
+    if (cnt < minParticipants) {
+      setFError(`이 시설은 최소 ${minParticipants}명 이상이어야 해요.`);
+      return;
+    }
+    const idSet = new Set(participants.map(p => p.trim()).filter(Boolean));
+    if (idSet.size !== participants.filter(p => p.trim()).length) {
+      setFError('같은 참가자 아이디가 두 번 들어갔어요.');
+      return;
+    }
+    const s0 = timeToMin(fStartTime), e0 = timeToMin(fEndTime);
+    const clash = apps.find(a =>
+      a.facilityId === fFacility && a.rentalDate === fRentalDate && a.status !== '반려' && a.status !== '반납완료'
+      && timeToMin(a.rentalStartTime) < e0 && s0 < timeToMin(a.rentalEndTime));
+    if (clash) {
+      setFError(`같은 시간대에 이미 신청이 있어요 (${clash.rentalStartTime}~${clash.rentalEndTime}, ${clash.status}). 다른 시간을 골라 주세요.`);
       return;
     }
     const fac = SPORTS_FACILITIES.find(f => f.id === fFacility)!;
@@ -363,6 +578,7 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
     addSportsApplication(newApp);
     setApps(loadSportsApplications());
     setSelectedApp(newApp);
+    toast({ title: '대관 신청이 접수됐어요', body: `${fac.name} · ${fRentalDate} ${fStartTime}~${fEndTime}`, tone: 'success' });
     setScreen('appdetail');
   };
 
@@ -401,71 +617,49 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
 
   // ── Screen: Penalties ──────────────────────────────────────────
   if (screen === 'penalties') {
+    const warn = userPenalties.length >= 3;
     return (
-      <div className="app-container flex flex-col min-h-screen" style={{ background: '#f8fafc' }}>
-        <BackBtn onBack={() => setScreen('calendar')} label="내 제재 내역" />
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
-          {/* Status banner */}
+      <div className="app-container min-h-screen pb-8">
+        <TopBar title="내 제재 내역" subtitle="시설 대관 이용 제재 기록" onBack={() => setScreen('calendar')} />
+        <div className="px-4 pt-4 space-y-3">
           {isSuspended ? (
-            <div className="rounded-2xl p-4 flex items-center gap-3" style={{ background: '#fee2e2', border: '1px solid #fecaca' }}>
-              <div className="text-3xl">🚫</div>
-              <div>
-                <div className="font-extrabold text-base" style={{ color: '#dc2626' }}>이용정지 중</div>
-                <div className="text-xs mt-0.5" style={{ color: '#b91c1c' }}>현재 시설 대관 이용이 정지된 상태입니다.<br />시설 대관팀에 문의하세요.</div>
+            <Card className="flex items-center gap-3 border-red-100 bg-red-50 animate-fade-up">
+              <span className="w-12 h-12 rounded-xl2 bg-white text-danger flex items-center justify-center shrink-0"><ShieldAlert size={24} /></span>
+              <div className="min-w-0">
+                <p className="text-[15px] font-extrabold text-danger">이용정지 중</p>
+                <p className="mt-0.5 text-xs text-red-700 leading-relaxed">현재 시설 대관 이용이 정지된 상태예요. 시설 대관팀에 문의해주세요.</p>
               </div>
-            </div>
+            </Card>
           ) : (
-            <div className="rounded-2xl p-4 flex items-center gap-3" style={{ background: userPenalties.length >= 3 ? '#fef3c7' : '#f0fdf4', border: `1px solid ${userPenalties.length >= 3 ? '#fcd34d' : '#bbf7d0'}` }}>
-              <div className="text-3xl">{userPenalties.length >= 3 ? '⚠️' : '✅'}</div>
-              <div>
-                <div className="font-extrabold text-base" style={{ color: userPenalties.length >= 3 ? '#d97706' : '#059669' }}>
-                  제재 {userPenalties.length}회 누적
-                </div>
-                <div className="text-xs mt-0.5" style={{ color: userPenalties.length >= 3 ? '#92400e' : '#166534' }}>
-                  {userPenalties.length >= 3 ? '제재 3회 이상 시 이용정지될 수 있습니다.' : '정상 이용 가능 상태입니다.'}
-                </div>
+            <Card className={`flex items-center gap-3 animate-fade-up ${warn ? 'bg-amber-50 border-amber-100' : 'bg-emerald-50 border-emerald-100'}`}>
+              <span className={`w-12 h-12 rounded-xl2 bg-white flex items-center justify-center shrink-0 ${warn ? 'text-warn' : 'text-ok'}`}>
+                {warn ? <AlertTriangle size={24} /> : <Check size={24} />}
+              </span>
+              <div className="min-w-0">
+                <p className={`text-[15px] font-extrabold ${warn ? 'text-amber-700' : 'text-emerald-700'}`}>제재 {userPenalties.length}회 누적</p>
+                <p className={`mt-0.5 text-xs leading-relaxed ${warn ? 'text-amber-800' : 'text-emerald-800'}`}>
+                  {warn ? '제재 3회 이상 시 이용정지될 수 있어요.' : '정상 이용 가능 상태예요.'}
+                </p>
               </div>
-            </div>
+            </Card>
           )}
 
-          {/* Penalty list */}
           {userPenalties.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16" style={{ color: '#94a3b8' }}>
-              <div className="text-5xl mb-3">🎉</div>
-              <p className="text-sm font-medium">제재 내역이 없습니다</p>
-            </div>
+            <EmptyState icon={<Check size={28} />} title="제재 내역이 없어요" desc="규정을 잘 지켜주셔서 감사해요" />
           ) : (
             userPenalties.map((p, idx) => (
-              <div key={p.id} className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
-                <div className="flex items-start justify-between mb-2">
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-full" style={{ background: '#fee2e2', color: '#dc2626' }}>
-                    제재 {idx + 1}회
-                  </span>
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-full" style={{ background: '#fef3c7', color: '#d97706' }}>
-                    {p.reason}
-                  </span>
+              <Card key={p.id} className="animate-fade-up" style={{ animationDelay: `${(idx + 1) * 40}ms` }}>
+                <div className="flex items-center justify-between mb-2.5">
+                  <Badge color="#dc2626" bg="#fee2e2">제재 {idx + 1}회</Badge>
+                  <Badge color="#d97706" bg="#fef3c7">{p.reason}</Badge>
                 </div>
-                <div className="space-y-1 text-xs" style={{ color: '#475569' }}>
-                  <div className="flex gap-2">
-                    <span className="font-bold w-16 flex-shrink-0" style={{ color: '#94a3b8' }}>시설</span>
-                    <span>{p.facilityName}</span>
-                  </div>
-                  <div className="flex gap-2">
-                    <span className="font-bold w-16 flex-shrink-0" style={{ color: '#94a3b8' }}>대관일</span>
-                    <span>{p.rentalDate}</span>
-                  </div>
-                  {p.detail && (
-                    <div className="flex gap-2">
-                      <span className="font-bold w-16 flex-shrink-0" style={{ color: '#94a3b8' }}>사유</span>
-                      <span className="flex-1">{p.detail}</span>
-                    </div>
-                  )}
-                  <div className="flex gap-2">
-                    <span className="font-bold w-16 flex-shrink-0" style={{ color: '#94a3b8' }}>부여일</span>
-                    <span>{new Date(p.issuedAt).toLocaleDateString('ko-KR')}</span>
-                  </div>
+                <div className="-my-1">
+                  <Row label="시설" value={p.facilityName} />
+                  <Row label="대관일" value={p.rentalDate} />
+                  {p.detail && <Row label="사유" value={p.detail} />}
+                  <Row label="부여일" value={new Date(p.issuedAt).toLocaleDateString('ko-KR')} />
                 </div>
-              </div>
+              </Card>
             ))
           )}
         </div>
@@ -475,177 +669,141 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
 
   // ── Screen: Apply ──────────────────────────────────────────────
   if (screen === 'apply') {
-    const appNum = `SA-${Date.now().toString().slice(-6)}`;
+    const appNum = fAppNum;
     const endOptions = fStartTime
       ? TIME_SLOTS.filter(t => t > fStartTime && timeToMin(t) - timeToMin(fStartTime) <= 120)
       : [];
 
     return (
-      <div className="app-container flex flex-col min-h-screen" style={{ background: '#f8fafc' }}>
-        <BackBtn onBack={() => setScreen('calendar')} label="대관 신청" />
-        <div className="flex-1 overflow-y-auto px-4 py-5 space-y-4 pb-10">
+      <div className="app-container flex flex-col min-h-screen">
+        <TopBar title="대관 신청" subtitle="풋살장 · 테니스장" onBack={() => setScreen('calendar')} />
+        <div className="flex-1 px-4 py-4 space-y-5 pb-6">
 
-          {/* Suspension banner */}
           {isSuspended && (
-            <div className="mx-0 px-4 py-3 rounded-xl flex items-center gap-2 mb-0" style={{ background: '#fee2e2', border: '1px solid #fecaca' }}>
-              <span className="text-red-500 font-bold">🚫</span>
-              <div>
-                <div className="font-bold text-sm text-red-700">시설 대관 이용정지 상태</div>
-                <div className="text-xs text-red-600">현재 이용정지된 상태입니다. 시설 대관팀에 문의하세요.</div>
+            <Card className="flex items-center gap-3 border-red-100 bg-red-50">
+              <span className="w-10 h-10 rounded-xl bg-white text-danger flex items-center justify-center shrink-0"><ShieldAlert size={20} /></span>
+              <div className="min-w-0">
+                <p className="text-[13.5px] font-extrabold text-danger">시설 대관 이용정지 상태</p>
+                <p className="text-xs text-red-700">현재 이용정지된 상태예요. 시설 대관팀에 문의해주세요.</p>
               </div>
-            </div>
+            </Card>
           )}
 
-          {/* 신청 정보 (읽기전용) */}
-          <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm space-y-2">
+          <Card padded={false} className="px-4 py-1.5">
             <Row label="신청일자" value={today} />
             <Row label="신청자" value={userName} />
-            <Row label="신청번호" value={appNum} />
-          </div>
+            <Row label="신청번호" value={<span className="font-mono">{appNum}</span>} />
+          </Card>
 
-          {/* 운동장 구분 */}
-          <Field label="운동장 구분" required>
-            <select
-              className="w-full px-4 py-3 rounded-xl border text-sm focus:outline-none"
-              style={{ borderColor: fFacility ? PRIMARY : '#e5e7eb', background: '#fafafa' }}
-              value={fFacility}
-              onChange={e => setFFacility(e.target.value as SportsFacilityId)}
-            >
-              <option value="">- 선택 -</option>
-              {SPORTS_FACILITIES.map(f => (
-                <option key={f.id} value={f.id}>{f.emoji} {f.name}</option>
-              ))}
-            </select>
-          </Field>
-
-          {/* 단체명 */}
-          <Field label="단체명" required hint="예: 데이터과학부 / 축구동아리">
-            <input
-              type="text"
-              className="w-full px-4 py-3 rounded-xl border text-sm focus:outline-none"
-              style={{ borderColor: fTeamName ? PRIMARY : '#e5e7eb', background: '#fafafa' }}
-              placeholder="소속 단체 또는 학과명"
-              value={fTeamName}
-              onChange={e => { setFTeamName(e.target.value); setFError(''); }}
-            />
-          </Field>
-
-          {/* 신청자 연락처 */}
-          <Field label="신청자 연락처" required hint="예: 010-1234-5678">
-            <input
-              type="tel"
-              className="w-full px-4 py-3 rounded-xl border text-sm focus:outline-none"
-              style={{ borderColor: fPhone ? PRIMARY : '#e5e7eb', background: '#fafafa' }}
-              placeholder="010-XXXX-XXXX"
-              value={fPhone}
-              onChange={e => handlePhone(e.target.value)}
-            />
-          </Field>
-
-          {/* 안내 */}
-          <div className="px-4 py-3 rounded-xl text-xs leading-relaxed" style={{ background: '#fffbeb', color: '#92400e' }}>
-            ※ 1일 2시간 이상 신청할 수 없으며 사용시간은 09:00 ~ 21:00 까지 입니다.
-          </div>
-
-          {/* 대관신청일 */}
-          <Field label="대관신청일" required>
-            <div className="flex gap-2">
-              <input
-                type="date"
-                className="flex-1 px-4 py-3 rounded-xl border text-sm focus:outline-none"
-                style={{ borderColor: fRentalDate ? PRIMARY : '#e5e7eb', background: '#fafafa' }}
-                min={today}
-                value={fRentalDate}
-                onChange={e => setFRentalDate(e.target.value)}
-              />
-              <button
-                onClick={() => { setCalSelectedDate(fRentalDate || null); setScreen('calendar'); }}
-                className="px-4 py-2 rounded-xl text-xs font-bold flex-shrink-0"
-                style={{ background: '#eff6ff', color: PRIMARY }}
-              >
-                예약현황보기
-              </button>
+          <Group label="운동장 구분" required>
+            <div className="grid grid-cols-3 gap-2">
+              {SPORTS_FACILITIES.map(f => {
+                const on = fFacility === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    onClick={() => selectFacility(f.id)}
+                    aria-pressed={on}
+                    className="press min-h-[76px] rounded-xl2 border px-2 py-2.5 flex flex-col items-center justify-center gap-1 text-center transition"
+                    style={on ? { borderColor: f.color, background: f.bg, boxShadow: `0 0 0 1px ${f.color}` } : { borderColor: '#e6eaf2', background: '#fff' }}
+                  >
+                    <span className="text-2xl leading-none">{f.emoji}</span>
+                    <span className="text-[11.5px] font-bold leading-tight" style={{ color: on ? f.color : '#334155' }}>{f.name}</span>
+                  </button>
+                );
+              })}
             </div>
+          </Group>
+
+          <Card className="border-ai-from/20" style={{ background: 'linear-gradient(180deg, #faf8ff 0%, #ffffff 80%)' }}>
+            <div className="flex items-center gap-2">
+              <span className="w-9 h-9 rounded-xl ai-gradient text-white flex items-center justify-center shrink-0"><Sparkles size={16} /></span>
+              <div className="min-w-0">
+                <div className="text-[14px] font-extrabold text-ink">AI 신청 도우미</div>
+                <div className="text-[11.5px] text-ink-3">종이 신청서를 찍거나, 한 줄만 적으면 나머지를 채워요</div>
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <label className={`press flex items-center justify-center gap-1.5 h-11 rounded-xl border border-ai-from/25 bg-white text-[12.5px] font-bold text-ai-ink cursor-pointer ${aiBusy ? 'opacity-60 pointer-events-none' : ''}`}>
+                <ScanLine size={15} /> {aiBusy === 'scan' ? '읽는 중…' : '신청서 사진'}
+                <input type="file" accept="image/*" className="hidden" disabled={!!aiBusy} onChange={onScanForm} />
+              </label>
+              <label className={`press flex items-center justify-center gap-1.5 h-11 rounded-xl border border-ai-from/25 bg-white text-[12.5px] font-bold text-ai-ink cursor-pointer ${aiBusy || !fFacility ? 'opacity-60 pointer-events-none' : ''}`}>
+                <Users size={15} /> {aiBusy === 'list' ? '읽는 중…' : '참가자 명단 사진'}
+                <input type="file" accept="image/*" className="hidden" disabled={!!aiBusy || !fFacility} onChange={onScanList} />
+              </label>
+            </div>
+            {!fFacility && <p className="mt-1.5 text-[11px] text-ink-4">명단 사진은 운동장을 먼저 고른 뒤 쓸 수 있어요.</p>}
+            <div className="mt-3 flex gap-2">
+              <Input placeholder="예) 동아리 정기 연습, 학과 친선전" value={aiHint} onChange={e => setAiHint(e.target.value)} className="flex-1 min-w-0 h-11" />
+              <Button variant="ai" className="shrink-0 h-11" loading={aiBusy === 'draft'} icon={<Sparkles size={15} />} onClick={runRentalDraft} aria-label={aiDraftModel ? '다시 작성' : 'AI로 작성'}>
+                {aiDraftModel ? '다시 작성' : 'AI로 작성'}
+              </Button>
+            </div>
+            {aiDraftModel && (
+              <p className="mt-1.5 text-[11px] font-semibold text-ink-3">{aiDraftModel.startsWith('offline') ? 'AI 미연결 — 템플릿 문구를 넣었어요' : 'AI 초안 — 행사명·사유를 확인하세요'}</p>
+            )}
+          </Card>
+
+          <Field label="단체명" required hint="예: 데이터과학부 / 축구동아리">
+            <Input placeholder="소속 단체 또는 학과명" value={fTeamName} onChange={e => { setFTeamName(e.target.value); setFError(''); }} />
           </Field>
 
-          {/* 대관신청시간 */}
-          <Field label="대관신청시간" required hint="최대 2시간">
-            <div className="flex items-center gap-2">
-              <select
-                className="flex-1 px-3 py-3 rounded-xl border text-sm focus:outline-none"
-                style={{ borderColor: fStartTime ? PRIMARY : '#e5e7eb', background: '#fafafa' }}
-                value={fStartTime}
-                onChange={e => { setFStartTime(e.target.value); setFEndTime(''); }}
+          <Field label="신청자 연락처" required hint="예: 010-1234-5678">
+            <Input type="tel" inputMode="numeric" placeholder="010-XXXX-XXXX" value={fPhone} onChange={e => handlePhone(e.target.value)} />
+          </Field>
+
+          <div className="rounded-xl bg-amber-50 px-3.5 py-3 text-[12.5px] leading-relaxed text-amber-800 flex gap-2">
+            <Clock size={15} className="shrink-0 mt-0.5" />
+            <span>하루 최대 2시간까지, 사용 시간은 09:00 ~ 21:00까지예요.</span>
+          </div>
+
+          <Group label="대관신청일" required>
+            <div className="flex gap-2">
+              <Input type="date" min={today} value={fRentalDate} onChange={e => setFRentalDate(e.target.value)} className="flex-1 min-w-0" />
+              <Button
+                variant="secondary"
+                icon={<CalendarIcon size={16} />}
+                onClick={() => { setCalSelectedDate(fRentalDate || null); setScreen('calendar'); }}
+                className="shrink-0 h-12"
               >
+                예약현황
+              </Button>
+            </div>
+          </Group>
+
+          <Group label="대관신청시간" required hint="최대 2시간">
+            <div className="flex items-center gap-2">
+              <select className={selectCls} value={fStartTime} onChange={e => { setFStartTime(e.target.value); setFEndTime(''); }} aria-label="시작 시간">
                 <option value="">시작</option>
                 {TIME_SLOTS.slice(0, -1).map(t => <option key={t} value={t}>{t}</option>)}
               </select>
-              <span className="text-gray-400 font-bold">~</span>
-              <select
-                className="flex-1 px-3 py-3 rounded-xl border text-sm focus:outline-none"
-                style={{ borderColor: fEndTime ? PRIMARY : '#e5e7eb', background: '#fafafa' }}
-                value={fEndTime}
-                onChange={e => setFEndTime(e.target.value)}
-                disabled={!fStartTime}
-              >
+              <span className="text-ink-4 font-bold shrink-0">~</span>
+              <select className={selectCls} value={fEndTime} onChange={e => setFEndTime(e.target.value)} disabled={!fStartTime} aria-label="종료 시간">
                 <option value="">종료</option>
                 {endOptions.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
-          </Field>
+          </Group>
 
-          {/* 행사명 */}
           <Field label="행사명" required>
-            <input
-              type="text"
-              className="w-full px-4 py-3 rounded-xl border text-sm focus:outline-none"
-              style={{ borderColor: fEventName ? PRIMARY : '#e5e7eb', background: '#fafafa' }}
-              placeholder="행사 또는 활동 이름"
-              value={fEventName}
-              onChange={e => { setFEventName(e.target.value); setFError(''); }}
-            />
+            <Input placeholder="행사 또는 활동 이름" value={fEventName} onChange={e => { setFEventName(e.target.value); setFError(''); }} />
           </Field>
 
-          {/* 신청사유 */}
           <Field label="신청사유" required>
-            <textarea
-              className="w-full px-4 py-3 rounded-xl border text-sm focus:outline-none resize-none"
-              style={{ borderColor: fReason ? PRIMARY : '#e5e7eb', background: '#fafafa' }}
-              rows={2}
-              placeholder="사용 목적 및 사유"
-              value={fReason}
-              onChange={e => { setFReason(e.target.value); setFError(''); }}
-            />
+            <Textarea rows={2} className="min-h-[72px]" placeholder="사용 목적 및 사유" value={fReason} onChange={e => { setFReason(e.target.value); setFError(''); }} />
           </Field>
 
-          {/* 소속학과/부서명 */}
           <Field label="소속학과/부서명" required>
-            <input
-              type="text"
-              className="w-full px-4 py-3 rounded-xl border text-sm focus:outline-none"
-              style={{ borderColor: fDept ? PRIMARY : '#e5e7eb', background: '#fafafa' }}
-              placeholder="학과 또는 부서 이름"
-              value={fDept}
-              onChange={e => setFDept(e.target.value)}
-            />
+            <Input placeholder="학과 또는 부서 이름" value={fDept} onChange={e => setFDept(e.target.value)} />
           </Field>
 
-          {/* 참가인원수 */}
           <Field label="참가인원수" required>
-            <input
-              type="number"
-              className="w-full px-4 py-3 rounded-xl border text-sm focus:outline-none"
-              style={{ borderColor: fCount ? PRIMARY : '#e5e7eb', background: '#fafafa' }}
-              min={1}
-              placeholder="명"
-              value={fCount}
-              onChange={e => setFCount(e.target.value)}
-            />
+            <Input type="number" inputMode="numeric" min={1} placeholder="명" value={fCount} onChange={e => setFCount(e.target.value)} />
           </Field>
 
-          {/* 참가자 아이디 입력 */}
           {fFacility && (
-            <Field label={`참가자 아이디 입력 (최소 ${minParticipants}명)`} required>
+            <Group label={`참가자 아이디 입력 (최소 ${minParticipants}명)`} required hint="등록된 수원대학교 포털 아이디를 입력하세요.">
               <div className="space-y-2">
                 {Array.from({ length: minParticipants }, (_, i) => {
                   const status = participantStatuses[i] ?? 'empty';
@@ -654,44 +812,34 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
                   return (
                     <div key={i}>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold w-5 flex-shrink-0 text-center" style={{ color: '#94a3b8' }}>{i + 1}</span>
+                        <span className="w-6 h-6 rounded-full bg-surface-3 text-ink-4 text-[11px] font-extrabold flex items-center justify-center shrink-0">{i + 1}</span>
                         <div className="flex-1 relative">
-                          <input
-                            type="text"
-                            className="w-full px-3 py-2.5 rounded-xl border text-sm focus:outline-none"
-                            style={{
-                              borderColor: status === 'valid' ? '#059669' : status === 'invalid' ? '#dc2626' : '#e5e7eb',
-                              background: isFirst ? '#f1f5f9' : '#fafafa',
-                              color: isFirst ? '#64748b' : '#0f172a',
-                            }}
+                          <Input
                             placeholder={isFirst ? '신청자 (자동입력)' : '참가자 학번/아이디'}
                             value={val}
                             disabled={isFirst}
                             onChange={e => handleParticipantChange(i, e.target.value)}
+                            aria-invalid={status === 'invalid'}
+                            className={`pr-10 ${status === 'valid' && !isFirst ? '!border-ok' : status === 'invalid' ? '!border-danger' : ''}`}
                           />
                           {status === 'valid' && !isFirst && (
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-green-600 font-bold">✓</span>
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-emerald-100 text-ok flex items-center justify-center"><Check size={14} /></span>
+                          )}
+                          {status === 'invalid' && (
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-red-100 text-danger flex items-center justify-center"><X size={14} /></span>
                           )}
                         </div>
                       </div>
-                      {status === 'invalid' && (
-                        <p className="text-xs mt-1 ml-7" style={{ color: '#dc2626' }}>알 수 없는 계정입니다</p>
-                      )}
+                      {status === 'invalid' && <p className="text-xs mt-1 ml-8 text-danger font-semibold">알 수 없는 계정이에요</p>}
                     </div>
                   );
                 })}
-                <p className="text-xs ml-7" style={{ color: '#94a3b8' }}>
-                  등록된 수원대학교 포털 아이디를 입력하세요.
-                </p>
               </div>
-            </Field>
+            </Group>
           )}
 
-          {/* 참가자 명단 및 비고사항 */}
           <Field label="참가자 명단 및 비고사항">
-            <textarea
-              className="w-full px-4 py-3 rounded-xl border text-sm focus:outline-none resize-none"
-              style={{ borderColor: '#e5e7eb', background: '#fafafa' }}
+            <Textarea
               rows={4}
               placeholder={'이름, 학번 등 참가자 명단 또는 비고 사항을 입력하세요.\n예) 홍길동(20240001), 김철수(20240002)'}
               value={fNotes}
@@ -700,20 +848,15 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
           </Field>
 
           {fError && (
-            <div className="flex items-start gap-2 px-3.5 py-3 rounded-xl" style={{ background: '#fff5f5', border: '1px solid #fecaca' }}>
-              <span className="text-red-500 font-bold flex-shrink-0">!</span>
-              <p className="text-xs text-red-600">{fError}</p>
+            <div role="alert" className="flex items-start gap-2 rounded-xl bg-red-50 border border-red-100 px-3.5 py-3 animate-fade-in">
+              <AlertTriangle size={16} className="text-danger shrink-0 mt-0.5" />
+              <p className="text-[13px] text-red-700 font-semibold">{fError}</p>
             </div>
           )}
+        </div>
 
-          <button
-            onClick={handleSubmit}
-            disabled={isSuspended || !allParticipantsValid}
-            className="w-full py-3.5 rounded-xl font-bold text-white text-sm disabled:opacity-50"
-            style={{ background: PRIMARY }}
-          >
-            신청 제출
-          </button>
+        <div className="sticky bottom-0 px-4 pt-3 bg-white/92 backdrop-blur-md border-t border-line safe-bottom">
+          <Button size="lg" full onClick={handleSubmit} disabled={isSuspended || !allParticipantsValid}>신청 제출</Button>
         </div>
       </div>
     );
@@ -722,31 +865,32 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
   // ── Screen: Sign ───────────────────────────────────────────────
   if (screen === 'sign' && selectedApp) {
     return (
-      <div className="app-container flex flex-col min-h-screen" style={{ background: '#f8fafc' }}>
-        <BackBtn onBack={() => setScreen('appdetail')} label="서명" />
-        <div className="flex-1 overflow-y-auto px-4 py-6 space-y-5">
-          {/* Consent */}
-          <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm space-y-2">
-            <h3 className="font-extrabold text-base" style={{ color: '#0f172a' }}>서명 및 개인정보 이용 동의</h3>
-            <p className="text-xs leading-relaxed" style={{ color: '#64748b' }}>
+      <div className="app-container min-h-screen pb-8">
+        <TopBar title="서명" subtitle={selectedApp.facilityName} onBack={() => setScreen('appdetail')} />
+        <div className="px-4 pt-4 space-y-3">
+          <Card className="animate-fade-up">
+            <h3 className="text-[15px] font-extrabold text-ink">서명 및 개인정보 이용 동의</h3>
+            <p className="mt-1.5 text-[13px] text-ink-3 leading-relaxed">
               본인은 위의 내용으로 스포츠 시설 대관을 신청하며, 시설 이용 규정을 준수하고
               신청 정보가 시설 관리 목적으로 사용됨에 동의합니다.
             </p>
-            <div className="rounded-xl p-3 text-xs" style={{ background: '#f0fdf4', color: '#166534' }}>
-              ✓ 이용 규정 준수 동의&nbsp;&nbsp;✓ 개인정보 수집·이용 동의
+            <div className="mt-3 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-[12.5px] font-semibold text-emerald-800 flex flex-wrap gap-x-4 gap-y-1">
+              <span className="inline-flex items-center gap-1"><Check size={13} /> 이용 규정 준수 동의</span>
+              <span className="inline-flex items-center gap-1"><Check size={13} /> 개인정보 수집·이용 동의</span>
             </div>
-          </div>
-          <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
+          </Card>
+          <Card className="animate-fade-up" style={{ animationDelay: '60ms' }}>
             <SignaturePad
               onSave={sig => {
                 updateSportsApplication(selectedApp.id, { signatureDataUrl: sig });
                 printPDF({ ...selectedApp, signatureDataUrl: sig }, sig);
                 setSelectedApp(prev => prev ? { ...prev, signatureDataUrl: sig } : null);
                 setApps(loadSportsApplications());
+                toast({ title: '서명이 저장됐어요', body: '신청서 출력 창이 열려요', tone: 'success' });
               }}
               onCancel={() => setScreen('appdetail')}
             />
-          </div>
+          </Card>
         </div>
       </div>
     );
@@ -764,162 +908,183 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
       setApps(loadSportsApplications());
       setSelectedApp(prev => prev ? { ...prev, status: '반납대기', returnPhotoUrl } : null);
       setReturnPhotoUrl('');
+      toast({ title: '반납 신청이 접수됐어요', body: '관리팀 확인 후 반납이 완료돼요', tone: 'success' });
       setScreen('appdetail');
     };
 
     return (
-      <div className="app-container flex flex-col min-h-screen" style={{ background: '#f8fafc' }}>
-        <BackBtn onBack={() => setScreen('appdetail')} label="시설 반납" />
-        <div className="flex-1 overflow-y-auto px-4 py-5 space-y-4">
-          <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
-            <h3 className="font-extrabold text-base mb-2" style={{ color: '#0f172a' }}>시설 반납 사진 촬영</h3>
-            <p className="text-sm leading-relaxed mb-3" style={{ color: '#64748b' }}>
-              시설 이용 후 현재 상태를 사진으로 남겨주세요. 관리팀이 확인 후 반납을 승인합니다.
+      <div className="app-container flex flex-col min-h-screen">
+        <TopBar title="시설 반납" subtitle={selectedApp.facilityName} onBack={() => setScreen('appdetail')} />
+        <div className="flex-1 px-4 pt-4 space-y-3 pb-6">
+          <Card className="animate-fade-up">
+            <h3 className="text-[15px] font-extrabold text-ink">시설 반납 사진 촬영</h3>
+            <p className="mt-1.5 text-[13px] text-ink-3 leading-relaxed">
+              시설 이용 후 현재 상태를 사진으로 남겨주세요. 관리팀이 확인 후 반납을 승인해요.
             </p>
-            <div className="rounded-xl p-3 text-xs leading-relaxed" style={{ background: '#fef3c7', color: '#92400e' }}>
-              ⚠️ <strong>현장에서 카메라로 직접 촬영</strong>해야 합니다.<br />갤러리에서 기존 사진을 불러올 수 없습니다.
+            <div className="mt-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-amber-800 flex gap-2">
+              <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+              <span><strong>현장에서 카메라로 직접 촬영</strong>해야 해요. 갤러리의 기존 사진은 불러올 수 없어요.</span>
             </div>
-          </div>
+          </Card>
 
-          <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
+          <Card className="animate-fade-up" style={{ animationDelay: '60ms' }}>
             {returnPhotoUrl ? (
-              <div className="relative">
-                <img src={returnPhotoUrl} alt="반납 현장 사진" className="w-full rounded-xl object-cover" style={{ maxHeight: 300 }} />
+              <div className="relative rounded-xl2 overflow-hidden">
+                <img src={returnPhotoUrl} alt="반납 현장 사진" className="w-full object-cover bg-surface-3" style={{ maxHeight: 300 }} />
                 <button
-                  onClick={() => setReturnPhotoUrl('')}
-                  className="absolute top-2 right-2 w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm"
-                  style={{ background: '#ef4444' }}
-                >✕</button>
+                  onClick={() => { setReturnPhotoUrl(''); setInspection(null); }}
+                  aria-label="사진 다시 찍기"
+                  className="press absolute top-2 right-2 w-9 h-9 rounded-full bg-ink/70 text-white flex items-center justify-center"
+                ><X size={18} /></button>
               </div>
             ) : (
-              <label className="flex flex-col items-center justify-center rounded-2xl cursor-pointer py-10"
-                style={{ border: '2px dashed #bfdbfe', background: '#f8fafc' }}>
-                <div className="text-5xl mb-3">📷</div>
-                <div className="font-bold text-sm mb-1" style={{ color: PRIMARY }}>카메라로 촬영하기</div>
-                <div className="text-xs text-center" style={{ color: '#94a3b8' }}>
-                  갤러리 선택 불가<br />현장에서 직접 촬영만 가능
-                </div>
+              <label className="press flex flex-col items-center justify-center rounded-xl2 cursor-pointer py-10 border-2 border-dashed border-brand-200 bg-brand-50/40">
+                <span className="w-14 h-14 rounded-full bg-white text-brand-500 shadow-card flex items-center justify-center mb-3"><Camera size={26} /></span>
+                <span className="text-[14px] font-extrabold text-brand-600">카메라로 촬영하기</span>
+                <span className="mt-1 text-xs text-ink-4 text-center">갤러리 선택 불가 · 현장 촬영만 가능</span>
                 <input
                   type="file"
                   accept="image/*"
                   capture="environment"
                   className="hidden"
-                  onChange={e => {
+                  onChange={async e => {
                     const file = e.target.files?.[0];
                     if (!file) return;
-                    const reader = new FileReader();
-                    reader.onloadend = () => setReturnPhotoUrl(reader.result as string);
-                    reader.readAsDataURL(file);
+                    setInspection(null);
+                    try { setReturnPhotoUrl(await compressImage(file, 1280, 0.82)); }
+                    catch {
+                      const reader = new FileReader();
+                      reader.onloadend = () => setReturnPhotoUrl(reader.result as string);
+                      reader.readAsDataURL(file);
+                    }
                   }}
                 />
               </label>
             )}
-          </div>
+          </Card>
 
           {returnPhotoUrl && (
-            <button
-              onClick={handleReturnSubmit}
-              className="w-full py-4 rounded-xl font-extrabold text-white text-base"
-              style={{ background: '#7c3aed' }}
-            >
-              반납 신청하기
-            </button>
+            <Card className="animate-fade-up border-ai-from/15" style={{ animationDelay: '90ms', background: 'linear-gradient(180deg, #faf8ff 0%, #ffffff 70%)' }}>
+              <div className="flex items-center gap-2">
+                <span className="w-9 h-9 rounded-xl ai-gradient text-white flex items-center justify-center shrink-0"><Sparkles size={16} /></span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[14px] font-extrabold text-ink">AI 반납 사전 점검</div>
+                  <div className="text-[11.5px] text-ink-3">제출 전에 쓰레기·훼손이 보이는지 미리 확인해요</div>
+                </div>
+              </div>
+              {!inspection ? (
+                <Button variant="ai" full className="mt-3" loading={inspecting} icon={<Sparkles size={15} />} onClick={runInspection}>
+                  {inspecting ? '사진을 점검하는 중…' : '사진 점검하기'}
+                </Button>
+              ) : inspection.model === 'offline' ? (
+                <div className="mt-3 flex items-start gap-2 bg-surface-2 rounded-xl px-3 py-2">
+                  <Badge color="#64748b" bg="#e2e8f0">AI 미연결</Badge>
+                  <p className="text-[13px] text-ink-2 min-w-0">{inspection.summary}</p>
+                </div>
+              ) : (
+                <div className="mt-3 space-y-2">
+                  <div className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-[13.5px] font-extrabold ${inspection.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                    {inspection.ok ? <Check size={15} /> : <AlertTriangle size={15} />}
+                    {!inspection.isFacilityPhoto ? '시설 사진이 아닌 것 같아요' : inspection.ok ? '반납 상태 양호' : '정리가 더 필요해 보여요'}
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between text-[11.5px] font-bold text-ink-3"><span>청결도</span><span>{inspection.cleanliness}점</span></div>
+                    <div className="mt-1 h-2 rounded-full bg-surface-3 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${inspection.cleanliness}%`, background: inspection.cleanliness >= 60 ? '#059669' : '#d97706' }} /></div>
+                  </div>
+                  <p className="text-[13px] text-ink-2 leading-relaxed">{inspection.summary}</p>
+                  {inspection.issues.length > 0 && (
+                    <ul className="space-y-1">
+                      {inspection.issues.map(x => <li key={x} className="flex items-start gap-2 text-[12.5px] text-amber-800"><span className="mt-[6px] w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />{x}</li>)}
+                    </ul>
+                  )}
+                  {!inspection.ok && inspection.isFacilityPhoto && <p className="text-[11.5px] text-ink-4">정리한 뒤 다시 찍으면 제재를 피할 수 있어요. 그대로 제출해도 돼요.</p>}
+                </div>
+              )}
+            </Card>
           )}
         </div>
+
+        {returnPhotoUrl && (
+          <div className="sticky bottom-0 px-4 pt-3 bg-white/92 backdrop-blur-md border-t border-line safe-bottom">
+            <Button size="lg" full color="#7c3aed" icon={<Camera size={18} />} onClick={handleReturnSubmit}>반납 신청하기</Button>
+          </div>
+        )}
       </div>
     );
   }
 
   // ── Screen: App Detail ─────────────────────────────────────────
   if (screen === 'appdetail' && selectedApp) {
-    const sc = STATUS_CFG[selectedApp.status];
     const fac = SPORTS_FACILITIES.find(f => f.id === selectedApp.facilityId);
+    const returned = selectedApp.status === '반납대기' || selectedApp.status === '반납완료';
     return (
-      <div className="app-container flex flex-col min-h-screen" style={{ background: '#f8fafc' }}>
-        <BackBtn onBack={() => setScreen('myapps')} label="신청 상세" />
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
-          {/* Status card */}
-          <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold font-mono" style={{ color: '#94a3b8' }}>{selectedApp.id}</span>
-              <span className="font-extrabold text-sm px-3 py-1 rounded-full" style={{ background: sc.bg, color: sc.color }}>
-                {selectedApp.status}
-              </span>
+      <div className="app-container min-h-screen pb-8">
+        <TopBar title="신청 상세" subtitle={selectedApp.id} onBack={() => setScreen('myapps')} right={<StatusPill status={selectedApp.status} />} />
+        <div className="px-4 pt-4 space-y-3">
+          <Card className="animate-fade-up flex items-center gap-3">
+            <span className="w-12 h-12 rounded-xl2 flex items-center justify-center text-2xl shrink-0" style={{ background: fac?.bg ?? '#f1f5f9' }}>{fac?.emoji}</span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[16px] font-extrabold text-ink tracking-tight truncate">{selectedApp.facilityName}</p>
+              <p className="mt-0.5 text-xs text-ink-3 flex items-center gap-2">
+                <span className="inline-flex items-center gap-1"><CalendarIcon size={12} />{selectedApp.rentalDate}</span>
+                <span className="inline-flex items-center gap-1"><Clock size={12} />{selectedApp.rentalStartTime}~{selectedApp.rentalEndTime}</span>
+              </p>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-2xl">{fac?.emoji}</span>
-              <span className="font-extrabold text-base" style={{ color: '#0f172a' }}>{selectedApp.facilityName}</span>
-            </div>
-          </div>
+            <StatusPill status={selectedApp.status} />
+          </Card>
 
-          {/* Detail table */}
-          <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm space-y-2">
-            {[
-              ['신청일자', selectedApp.applicationDate],
-              ['신청자', selectedApp.applicantName],
-              ['연락처', selectedApp.applicantPhone],
-              ['단체명', selectedApp.teamName],
-              ['소속 학과/부서', selectedApp.department],
-              ['대관 신청일', selectedApp.rentalDate],
-              ['대관 시간', `${selectedApp.rentalStartTime} ~ ${selectedApp.rentalEndTime}`],
-              ['행사명', selectedApp.eventName],
-              ['신청사유', selectedApp.reason],
-              ['참가인원', `${selectedApp.participantCount}명`],
-            ].map(([label, value]) => (
-              <div key={label} className="flex gap-3 py-1.5 border-b border-gray-50 last:border-0">
-                <span className="w-24 text-xs font-bold flex-shrink-0" style={{ color: '#94a3b8' }}>{label}</span>
-                <span className="text-xs flex-1" style={{ color: '#1e293b' }}>{value}</span>
-              </div>
-            ))}
+          <Card padded={false} className="px-4 py-1.5 animate-fade-up" style={{ animationDelay: '40ms' }}>
+            <Row label="신청일자" value={selectedApp.applicationDate} />
+            <Row label="신청자" value={selectedApp.applicantName} />
+            <Row label="연락처" value={selectedApp.applicantPhone} />
+            <Row label="단체명" value={selectedApp.teamName} />
+            <Row label="소속 학과/부서" value={selectedApp.department} />
+            <Row label="대관 신청일" value={selectedApp.rentalDate} />
+            <Row label="대관 시간" value={`${selectedApp.rentalStartTime} ~ ${selectedApp.rentalEndTime}`} />
+            <Row label="행사명" value={selectedApp.eventName} />
+            <Row label="신청사유" value={selectedApp.reason} />
+            <Row label="참가인원" value={`${selectedApp.participantCount}명`} />
             {selectedApp.participantNotes && (
-              <div className="pt-2">
-                <div className="text-xs font-bold mb-1" style={{ color: '#94a3b8' }}>참가자 명단 및 비고</div>
-                <p className="text-xs whitespace-pre-wrap" style={{ color: '#374151' }}>{selectedApp.participantNotes}</p>
+              <div className="py-2.5">
+                <p className="text-[12.5px] font-semibold text-ink-4 mb-1">참가자 명단 및 비고</p>
+                <p className="text-[13.5px] text-ink whitespace-pre-wrap leading-relaxed">{selectedApp.participantNotes}</p>
               </div>
             )}
-          </div>
+          </Card>
 
-          {/* Sign & print button (승인된 경우) */}
           {selectedApp.status === '승인' && (
-            <button
-              onClick={() => setScreen('sign')}
-              className="w-full py-3.5 rounded-xl font-bold text-white flex items-center justify-center gap-2"
-              style={{ background: '#059669' }}
-            >
-              <span>✍️</span> 서명 후 신청서 출력 (PDF)
-            </button>
-          )}
-          {selectedApp.status === '승인' && selectedApp.signatureDataUrl && (
-            <button
-              onClick={() => printPDF(selectedApp, selectedApp.signatureDataUrl!)}
-              className="w-full py-3 rounded-xl font-bold text-sm"
-              style={{ background: '#d1fae5', color: '#059669' }}
-            >
-              🖨️ 서명된 신청서 다시 출력
-            </button>
-          )}
-          {/* Return button (승인 후 반납) */}
-          {selectedApp.status === '승인' && (
-            <button
-              onClick={() => setScreen('return')}
-              className="w-full py-3.5 rounded-xl font-bold text-white flex items-center justify-center gap-2"
-              style={{ background: '#7c3aed' }}
-            >
-              <span>📸</span> 시설 반납하기
-            </button>
-          )}
-          {/* Return status display */}
-          {(selectedApp.status === '반납대기' || selectedApp.status === '반납완료') && (
-            <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
-              <h4 className="text-sm font-extrabold mb-2" style={{ color: '#0f172a' }}>반납 사진</h4>
-              {selectedApp.returnPhotoUrl && (
-                <img src={selectedApp.returnPhotoUrl} alt="반납 현장 사진" className="w-full rounded-xl object-cover mb-2" style={{ maxHeight: 200 }} />
+            <div className="space-y-2 animate-fade-up" style={{ animationDelay: '80ms' }}>
+              <Button size="lg" full color="#059669" icon={<PenLine size={18} />} onClick={() => setScreen('sign')}>
+                서명 후 신청서 출력 (PDF)
+              </Button>
+              {selectedApp.signatureDataUrl && (
+                <Button variant="outline" full icon={<Printer size={16} />} onClick={() => printPDF(selectedApp, selectedApp.signatureDataUrl!)}>
+                  서명된 신청서 다시 출력
+                </Button>
               )}
-              <div className="text-xs font-bold px-3 py-2 rounded-lg text-center"
-                style={{ background: STATUS_CFG[selectedApp.status].bg, color: STATUS_CFG[selectedApp.status].color }}>
-                {selectedApp.status === '반납대기' ? '⏳ 반납 승인 대기 중' : '✅ 반납 완료'}
-              </div>
+              <Button size="lg" full color="#7c3aed" icon={<Camera size={18} />} onClick={() => setScreen('return')}>
+                시설 반납하기
+              </Button>
             </div>
+          )}
+
+          {selectedApp.status === '대기' && (
+            <p className="text-center text-[12.5px] text-ink-4 px-4">관리팀 승인 후 서명·출력과 반납이 가능해요</p>
+          )}
+
+          {returned && (
+            <Card className="animate-fade-up" style={{ animationDelay: '80ms' }}>
+              <p className="text-[13.5px] font-extrabold text-ink mb-2">반납 사진</p>
+              {selectedApp.returnPhotoUrl && (
+                <img src={selectedApp.returnPhotoUrl} alt="반납 현장 사진" className="w-full rounded-xl object-cover mb-2.5 bg-surface-3" style={{ maxHeight: 200 }} />
+              )}
+              <div
+                className="text-[12.5px] font-bold px-3 py-2.5 rounded-xl text-center"
+                style={{ background: STATUS_CFG[selectedApp.status].bg, color: STATUS_CFG[selectedApp.status].color }}
+              >
+                {selectedApp.status === '반납대기' ? '반납 승인 대기 중' : '반납 완료'}
+              </div>
+            </Card>
           )}
         </div>
       </div>
@@ -930,64 +1095,58 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
   if (screen === 'myapps') {
     const sorted = [...myApps].sort((a, b) => b.appliedAt.localeCompare(a.appliedAt));
     return (
-      <div className="app-container flex flex-col min-h-screen" style={{ background: '#f8fafc' }}>
-        <div className="sticky top-0 z-10 bg-white border-b border-gray-100 px-4 py-3.5 flex items-center gap-3">
-          <button onClick={() => setScreen('calendar')} className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: '#f1f5f9' }}>
-            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="#374151" strokeWidth="2.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
-          </button>
-          <span className="font-bold text-base flex-1" style={{ color: '#0f172a' }}>내 신청 내역</span>
-          <button
-            onClick={() => setScreen('penalties')}
-            className="text-xs font-bold px-3 py-1.5 rounded-xl flex-shrink-0"
-            style={{ background: userPenalties.length > 0 ? '#fee2e2' : '#f1f5f9', color: userPenalties.length > 0 ? '#dc2626' : '#64748b' }}
-          >
-            제재내역{userPenalties.length > 0 ? ` ${userPenalties.length}` : ''}
-          </button>
-        </div>
-        <div className="flex-1 overflow-y-auto p-4">
+      <div className="app-container min-h-screen pb-8">
+        <TopBar
+          title="내 신청 내역"
+          subtitle={`총 ${sorted.length}건`}
+          onBack={() => setScreen('calendar')}
+          right={<PenaltyButton count={userPenalties.length} onClick={() => setScreen('penalties')} />}
+        />
+        <div className="px-4 pt-4">
           {sorted.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-64" style={{ color: '#94a3b8' }}>
-              <div className="text-5xl mb-3">📭</div>
-              <p className="text-sm font-medium">신청 내역이 없습니다</p>
-            </div>
+            <EmptyState
+              icon={<Inbox size={28} />}
+              title="신청 내역이 없어요"
+              desc="캘린더에서 날짜를 고르고 대관을 신청해보세요"
+              action={<Button icon={<Plus size={16} />} onClick={() => openApply()}>대관 신청</Button>}
+            />
           ) : (
-            <div className="space-y-3">
-              {sorted.map(app => {
-                const sc = STATUS_CFG[app.status];
+            <div className="space-y-2.5">
+              {sorted.map((app, i) => {
                 const fac = SPORTS_FACILITIES.find(f => f.id === app.facilityId);
                 return (
-                  <button
+                  <Card
                     key={app.id}
+                    interactive
+                    role="button"
+                    tabIndex={0}
                     onClick={() => { setSelectedApp(app); setScreen('appdetail'); }}
-                    className="w-full text-left bg-white rounded-2xl p-4 border border-gray-100 shadow-sm"
+                    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedApp(app); setScreen('appdetail'); } }}
+                    className="animate-fade-up"
+                    style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}
                   >
-                    <div className="flex items-start justify-between mb-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg">{fac?.emoji}</span>
-                        <span className="font-bold text-sm" style={{ color: '#0f172a' }}>{app.facilityName}</span>
+                    <div className="flex items-start gap-3">
+                      <span className="w-11 h-11 rounded-xl flex items-center justify-center text-xl shrink-0" style={{ background: fac?.bg ?? '#f1f5f9' }}>{fac?.emoji}</span>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-[14.5px] font-extrabold text-ink truncate">{app.facilityName}</p>
+                          <StatusPill status={app.status} size="xs" />
+                        </div>
+                        <p className="mt-0.5 text-xs text-ink-3 flex items-center gap-2">
+                          <span className="inline-flex items-center gap-1"><CalendarIcon size={12} />{app.rentalDate}</span>
+                          <span className="inline-flex items-center gap-1"><Clock size={12} />{app.rentalStartTime}~{app.rentalEndTime}</span>
+                        </p>
+                        <p className="mt-0.5 text-xs text-ink-4 truncate">{app.eventName}</p>
+                        {app.status === '승인' && !app.signatureDataUrl && (
+                          <Badge className="mt-2" color="#059669" bg="#d1fae5" icon={<PenLine size={11} />}>서명 후 출력 가능</Badge>
+                        )}
+                        {app.status === '반납대기' && (
+                          <Badge className="mt-2" color="#7c3aed" bg="#f5f3ff" icon={<Clock size={11} />}>반납 승인 대기중</Badge>
+                        )}
                       </div>
-                      <span className="text-xs font-bold px-2.5 py-1 rounded-full flex-shrink-0" style={{ background: sc.bg, color: sc.color }}>
-                        {app.status}
-                      </span>
+                      <ChevronRight size={18} className="text-ink-4 shrink-0 self-center" />
                     </div>
-                    <div className="text-xs mt-1 flex gap-3" style={{ color: '#64748b' }}>
-                      <span>📅 {app.rentalDate}</span>
-                      <span>🕐 {app.rentalStartTime}~{app.rentalEndTime}</span>
-                    </div>
-                    <div className="text-xs mt-0.5 truncate" style={{ color: '#94a3b8' }}>{app.eventName}</div>
-                    {app.status === '승인' && !app.signatureDataUrl && (
-                      <div className="mt-2 text-xs px-2 py-1 rounded-lg inline-block" style={{ background: '#d1fae5', color: '#059669' }}>
-                        ✍️ 서명 후 출력 가능
-                      </div>
-                    )}
-                    {app.status === '반납대기' && (
-                      <div className="mt-2 text-xs px-2 py-1 rounded-lg inline-block" style={{ background: '#f5f3ff', color: '#7c3aed' }}>
-                        ⏳ 반납 승인 대기중
-                      </div>
-                    )}
-                  </button>
+                  </Card>
                 );
               })}
             </div>
@@ -999,204 +1158,143 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
 
   // ── Screen: Calendar (default) ─────────────────────────────────
   return (
-    <div className="app-container flex flex-col min-h-screen" style={{ background: '#f8fafc' }}>
-      {/* Header */}
-      <div className="bg-white border-b border-gray-100 px-4 py-3.5 flex items-center gap-3 sticky top-0 z-10">
-        <button onClick={onBack} className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: '#f1f5f9' }}>
-          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="#374151" strokeWidth="2.5">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-          </svg>
-        </button>
-        <span className="font-bold text-base flex-1" style={{ color: '#0f172a' }}>스포츠 시설 대관</span>
-        <button
-          onClick={() => setScreen('penalties')}
-          className="text-xs font-bold px-3 py-1.5 rounded-xl relative flex-shrink-0"
-          style={{ background: userPenalties.length > 0 ? '#fee2e2' : '#f1f5f9', color: userPenalties.length > 0 ? '#dc2626' : '#64748b' }}
-        >
-          제재{userPenalties.length > 0 ? ` ${userPenalties.length}` : ''}
-        </button>
-        <button
-          onClick={() => setScreen('myapps')}
-          className="text-xs font-bold px-3 py-1.5 rounded-xl"
-          style={{ background: '#eff6ff', color: PRIMARY }}
-        >
-          내 신청
-        </button>
-      </div>
+    <div className="app-container flex flex-col min-h-screen">
+      <TopBar
+        title="스포츠 시설 대관"
+        subtitle="풋살장 · 테니스장 예약 현황"
+        onBack={onBack}
+        right={
+          <>
+            <PenaltyButton count={userPenalties.length} onClick={() => setScreen('penalties')} />
+            <IconButton label="내 신청 내역" onClick={() => setScreen('myapps')}><FileText size={21} /></IconButton>
+          </>
+        }
+      />
 
-      <div className="flex-1 overflow-y-auto pb-24">
-        {/* Facility filter tabs */}
-        <div className="flex gap-1.5 px-3 py-2.5 bg-white border-b border-gray-100 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
-          <button
-            onClick={() => setCalFacilityFilter('ALL')}
-            className="px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap flex-shrink-0"
-            style={calFacilityFilter === 'ALL' ? { background: PRIMARY, color: 'white' } : { background: '#f1f5f9', color: '#64748b' }}
-          >
-            전체
-          </button>
+      <div className="flex-1 pb-28">
+        {isSuspended && (
+          <div className="mx-4 mt-3 flex items-center gap-2.5 rounded-xl bg-red-50 border border-red-100 px-3.5 py-2.5 text-[12.5px] font-semibold text-red-700">
+            <ShieldAlert size={15} className="shrink-0" />이용정지 상태예요 — 대관 신청이 제한돼요
+          </div>
+        )}
+
+        {/* Facility filter */}
+        <div className="flex flex-wrap gap-1.5 px-4 pt-3 pb-1">
+          <Chip active={calFacilityFilter === 'ALL'} onClick={() => setCalFacilityFilter('ALL')} color={PRIMARY}>전체</Chip>
           {SPORTS_FACILITIES.map(f => (
-            <button
-              key={f.id}
-              onClick={() => setCalFacilityFilter(f.id)}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap flex-shrink-0"
-              style={calFacilityFilter === f.id ? { background: f.color, color: 'white' } : { background: '#f1f5f9', color: '#64748b' }}
-            >
+            <Chip key={f.id} active={calFacilityFilter === f.id} onClick={() => setCalFacilityFilter(f.id)} color={f.color}>
               {f.emoji} {f.name}
-            </button>
+            </Chip>
           ))}
         </div>
 
         {/* Month navigation */}
-        <div className="flex items-center justify-between px-4 py-3">
-          <button onClick={prevMonth} className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ background: '#f1f5f9' }}>
-            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="#374151" strokeWidth="2.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
-          </button>
-          <span className="font-extrabold text-base" style={{ color: '#0f172a' }}>{monthLabel}</span>
-          <button onClick={nextMonth} className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ background: '#f1f5f9' }}>
-            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="#374151" strokeWidth="2.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
+        <div className="flex items-center justify-between px-4 pt-3 pb-2">
+          <IconButton label="이전 달" onClick={prevMonth}><ChevronLeft size={22} /></IconButton>
+          <span className="text-[17px] font-extrabold text-ink tracking-tight">{monthLabel}</span>
+          <IconButton label="다음 달" onClick={nextMonth}><ChevronRight size={22} /></IconButton>
         </div>
 
         {/* Calendar grid */}
-        <div className="mx-3 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-          {/* Day of week header */}
-          <div className="grid grid-cols-7">
-            {DOW.map((d, i) => (
-              <div key={d} className="py-2 text-center text-xs font-bold"
-                style={{ color: i === 0 ? '#ef4444' : i === 6 ? '#3b82f6' : '#374151' }}>
-                {d}
-              </div>
+        <div className="px-4">
+          <Card padded={false} className="overflow-hidden animate-fade-up">
+            <div className="grid grid-cols-7">
+              {DOW.map((d, i) => (
+                <div key={d} className={`py-2 text-center text-[11.5px] font-bold ${i === 0 ? 'text-danger' : i === 6 ? 'text-brand-500' : 'text-ink-3'}`}>{d}</div>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 border-t border-line">
+              {Array.from({ length: totalCells }, (_, i) => {
+                const dayNum = i - firstDow + 1;
+                if (dayNum < 1 || dayNum > daysInMonth) {
+                  return <div key={i} className="h-[52px] border-b border-line/60" />;
+                }
+                const dateStr = `${calYear}-${String(calMonth + 1).padStart(2,'0')}-${String(dayNum).padStart(2,'0')}`;
+                const dots = reservedDates[dateStr] ?? [];
+                const isToday = dateStr === today;
+                const isPast = dateStr < today;
+                const isSelected = dateStr === calSelectedDate;
+                const dow = (firstDow + dayNum - 1) % 7;
+
+                return (
+                  <button
+                    key={i}
+                    onClick={() => setCalSelectedDate(prev => prev === dateStr ? null : dateStr)}
+                    aria-pressed={isSelected}
+                    aria-label={`${calMonth + 1}월 ${dayNum}일${dots.length ? ` 예약 ${dots.length}건` : ''}`}
+                    className={`press h-[52px] flex flex-col items-center pt-1.5 border-b border-line/60 relative transition ${isSelected ? 'bg-brand-50' : isPast ? 'bg-surface-2' : 'bg-white'}`}
+                  >
+                    <span
+                      className={`w-7 h-7 flex items-center justify-center rounded-full text-[12.5px] font-bold ${isSelected && !isToday ? 'ring-2 ring-brand-500' : ''}`}
+                      style={
+                        isToday
+                          ? { background: PRIMARY, color: 'white' }
+                          : { color: isPast ? '#cbd5e1' : dow === 0 ? '#ef4444' : dow === 6 ? '#3b82f6' : '#1e293b' }
+                      }
+                    >
+                      {dayNum}
+                    </span>
+                    <span className="flex gap-0.5 mt-1 justify-center">
+                      {dots.slice(0, 3).map((d, j) => (
+                        <span key={j} className="w-1.5 h-1.5 rounded-full" style={{ background: d.fac.color }} />
+                      ))}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+
+          {/* Legend */}
+          <div className="mt-2.5 flex gap-3 flex-wrap px-1">
+            {SPORTS_FACILITIES.map(f => (
+              <span key={f.id} className="inline-flex items-center gap-1.5 text-[11.5px] text-ink-3 font-semibold">
+                <span className="w-2 h-2 rounded-full" style={{ background: f.color }} />{f.name}
+              </span>
             ))}
           </div>
-          {/* Day cells */}
-          <div className="grid grid-cols-7 border-t border-gray-100">
-            {Array.from({ length: totalCells }, (_, i) => {
-              const dayNum = i - firstDow + 1;
-              if (dayNum < 1 || dayNum > daysInMonth) {
-                return <div key={i} className="h-14 border-b border-r border-gray-50 last:border-r-0" />;
-              }
-              const dateStr = `${calYear}-${String(calMonth + 1).padStart(2,'0')}-${String(dayNum).padStart(2,'0')}`;
-              const dots = reservedDates[dateStr] ?? [];
-              const isToday = dateStr === today;
-              const isPast = dateStr < today;
-              const isSelected = dateStr === calSelectedDate;
-              const dow = (firstDow + dayNum - 1) % 7;
-
-              return (
-                <button
-                  key={i}
-                  onClick={() => setCalSelectedDate(prev => prev === dateStr ? null : dateStr)}
-                  className="h-14 flex flex-col items-center pt-1.5 border-b border-r border-gray-50 last:border-r-0 relative"
-                  style={isSelected ? { background: '#eff6ff' } : isPast ? { background: '#fafafa' } : {}}
-                >
-                  <span
-                    className="w-6 h-6 flex items-center justify-center rounded-full text-xs font-bold"
-                    style={
-                      isToday
-                        ? { background: PRIMARY, color: 'white' }
-                        : { color: isPast ? '#cbd5e1' : dow === 0 ? '#ef4444' : dow === 6 ? '#3b82f6' : '#374151' }
-                    }
-                  >
-                    {dayNum}
-                  </span>
-                  <div className="flex gap-0.5 mt-1 flex-wrap justify-center">
-                    {dots.slice(0, 3).map((d, j) => (
-                      <span key={j} className="w-1.5 h-1.5 rounded-full" style={{ background: d.fac.color }} />
-                    ))}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Legend */}
-        <div className="mx-3 mt-3 flex gap-3 flex-wrap">
-          {SPORTS_FACILITIES.map(f => (
-            <div key={f.id} className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full" style={{ background: f.color }} />
-              <span className="text-xs" style={{ color: '#64748b' }}>{f.name}</span>
-            </div>
-          ))}
         </div>
 
         {/* Selected date panel */}
-        {calSelectedDate && (
-          <div className="mx-3 mt-3 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-            <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
-              <span className="font-extrabold text-sm" style={{ color: '#0f172a' }}>{calSelectedDate} 예약 현황</span>
-              <button
-                onClick={() => openApply(calSelectedDate)}
-                className="text-xs font-bold px-3 py-1.5 rounded-xl text-white"
-                style={{ background: PRIMARY }}
-              >
-                + 이 날 신청
-              </button>
-            </div>
-            {selectedDateApps.length === 0 ? (
-              <div className="px-4 py-6 text-center text-sm" style={{ color: '#94a3b8' }}>예약 없음 — 신청 가능합니다</div>
-            ) : (
-              <div className="divide-y divide-gray-50">
-                {selectedDateApps.map(a => {
-                  const fac = SPORTS_FACILITIES.find(f => f.id === a.facilityId)!;
-                  const sc = STATUS_CFG[a.status];
-                  return (
-                    <div key={a.id} className="px-4 py-3 flex items-center gap-3">
-                      <span className="text-lg">{fac.emoji}</span>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-bold truncate" style={{ color: '#0f172a' }}>{fac.name}</div>
-                        <div className="text-xs" style={{ color: '#64748b' }}>
-                          {a.rentalStartTime}~{a.rentalEndTime} · {a.eventName}
+        {calSelectedDate ? (
+          <section className="px-4 mt-5 animate-fade-up">
+            <SectionTitle action={<Button size="sm" icon={<Plus size={14} />} onClick={() => openApply(calSelectedDate)} disabled={isSuspended}>이 날 신청</Button>}>
+              {calSelectedDate} 예약 현황
+            </SectionTitle>
+            <Card padded={false} className="overflow-hidden">
+              {selectedDateApps.length === 0 ? (
+                <div className="px-4 py-7 text-center">
+                  <p className="text-[13.5px] font-bold text-ink">예약이 없어요</p>
+                  <p className="mt-0.5 text-xs text-ink-4">이 날은 바로 신청할 수 있어요</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-line">
+                  {selectedDateApps.map(a => {
+                    const fac = SPORTS_FACILITIES.find(f => f.id === a.facilityId)!;
+                    return (
+                      <div key={a.id} className="px-4 py-3 flex items-center gap-3">
+                        <span className="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0" style={{ background: fac.bg }}>{fac.emoji}</span>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[14px] font-bold text-ink truncate">{fac.name}</p>
+                          <p className="text-xs text-ink-3 truncate">{a.rentalStartTime}~{a.rentalEndTime} · {a.eventName}</p>
                         </div>
+                        <StatusPill status={a.status} size="xs" />
                       </div>
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: sc.bg, color: sc.color }}>
-                        {a.status}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                    );
+                  })}
+                </div>
+              )}
+            </Card>
+          </section>
+        ) : (
+          <p className="mt-4 text-center text-[12.5px] text-ink-4">날짜를 누르면 예약 현황을 볼 수 있어요</p>
         )}
       </div>
 
-      {/* FAB */}
-      <button
-        onClick={() => openApply()}
-        className="fixed bottom-6 right-4 flex items-center gap-2 px-5 py-3.5 rounded-2xl text-white font-extrabold text-sm shadow-lg z-30"
-        style={{ background: PRIMARY, boxShadow: '0 8px 24px rgba(26,86,219,0.4)' }}
-      >
-        <span className="text-lg">+</span>
-        대관 신청
-      </button>
-    </div>
-  );
-}
-
-// ── Small helpers ────────────────────────────────────────────────
-function Field({ label, required, hint, children }: { label: string; required?: boolean; hint?: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="text-sm font-extrabold mb-1.5 block" style={{ color: '#0f172a' }}>
-        {label}
-        {required && <span style={{ color: PRIMARY }}> *</span>}
-        {hint && <span className="text-xs font-normal ml-1" style={{ color: '#94a3b8' }}>({hint})</span>}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex gap-3 py-1 border-b border-gray-50 last:border-0">
-      <span className="w-20 text-xs font-bold flex-shrink-0" style={{ color: '#94a3b8' }}>{label}</span>
-      <span className="text-xs" style={{ color: '#374151' }}>{value}</span>
+      {/* Bottom CTA */}
+      <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-30 px-4 pt-3 bg-white/92 backdrop-blur-md border-t border-line safe-bottom">
+        <Button size="lg" full icon={<Plus size={18} />} onClick={() => openApply()} disabled={isSuspended}>대관 신청</Button>
+      </div>
     </div>
   );
 }
