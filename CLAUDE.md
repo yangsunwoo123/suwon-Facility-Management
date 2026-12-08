@@ -65,14 +65,22 @@ supabase/ schema.sql · functions/ai-proxy/index.ts (Gemini 프록시 Edge Funct
 사용자 신고(midStatus `검토중`; 일반관리팀은 자동 `1차승인`) → 중간관리자 1차승인/반려(반려 시 status `보류`) → 관리자 접수됨→처리중→완료(+보류).
 부서: env(A~F 구역, 환경관리팀) / elec / fire / general. 관리자 범위 계산은 `admin/accounts.ts`의 `scopeReports`.
 
-## 디자인 토큰 (tailwind.config.js / index.css) — 2026-12-08 "Plain Campus" (AI 티 제거 패스)
-근거: 사용자가 가져온 아무튼PM "AI 티 없애기" 체크리스트(이모지 아이콘 금지 · 한글 페이지에 영어 대문자 소제목 금지 · 사진 대신 장식 그라데이션/블롭 금지 · 크림+테라코타 기본값 금지 · 똑같은 회색 그림자 카드 3개 나열/카드 속 카드 금지 · 작은 글씨 대비 4.5:1 · 제목 레벨 순서 · 지어낸 숫자/후기 금지). 서드파티 스킬(frontend-design 등)은 설치하지 않고 규칙만 직접 적용.
-- 색: 랜딩은 흰 배경(`body.landing-canvas`), 강조는 네이비 `#003670` 단색 + 학교 노랑 형광펜 `.hl`(h1 키워드 한 곳만). 역할 색 user `#1a56db` · mid `#7c3aed`(히어로 `#6d28d9`) · admin `#0f9d58` · dev `#0f172a`는 헤더 단색과 작은 점/텍스트로만. AI 색은 `--ai-from #5b21b6` 단색(`.ai-gradient/.ai-mesh/.ai-text`는 이름만 남고 단색). 텍스트 `ink-3 #5b6b80`(5.6:1) · `ink-4 #6f7d91`(4.6:1) — 작은 글씨 대비 보장.
-- 면: 그림자 대신 1px `border-line`(`#e4e7ec`, strong `#cfd4dc`). `.card`는 흰 바탕 + 보더, `shadow-card`는 거의 없음. 글라스·블러·블롭·메시·grain·`.aurora-text` 전부 삭제. 레거시 클래스는 호환용으로만 유지하되 단색: `.aurora`(=`--aurora-a` 단색 헤더, 인라인 변수로 역할 색 주입) · `.sheen`(no-op) · `.rounded-leaf/-r`(18px) · `.glass`(흰 96%) · `.glass-dark`(`#0f172a`) · `.glass-dock`(흰 + 1px 라인).
-- 타이포: `.display-xl` weight 700, 자간 -0.03em(랜딩 h1 40→72px, 홈 인사 32px, 로그인 34px), `.display` 섹션 제목. 영어 대문자 eyebrow/알약 라벨 금지 — 섹션은 한글 제목 + 한 줄 설명만.
-- 레이아웃: `.app-container` 폰(<768px)은 전체 폭, 데스크톱은 `#e6e9ee` 캔버스 위 412px 프레임(36px 라운드, 1px 링). 랜딩 기능 목록은 카드가 아니라 보더로 나눈 행(`grid md:grid-cols-[240px_1fr] lg:…_300px]` + 사진), 역할은 점·제목·설명·`>` 한 줄 행, 워크플로는 `border-t-2` 역할 색 3열. 사진 스트립은 폰에서 가로 스크롤(`scroll-pl-4`로 첫 장 여백 유지).
-- 모션: `.press`(scale .96)와 `fade-up`·`pop`·`float`·`scan`·`pulse-ring`만. `drift/aurora/morph` 제거.
-- 콘텐츠 규칙: 숫자는 데이터에서만(`BUILDINGS/ZONES/DEPARTMENTS.length`), "10초"류 추정 수치·후기·별점 금지. 이모지 아이콘 금지(lucide만). 실제 캠퍼스 사진은 `public/photos/*.webp`(2025-11 촬영, 1000px, EXIF 제거) + 캡션은 사진에 보이는 것만. 버튼은 전부 pill, 입력은 채움형(`bg-surface-3` → 포커스 흰 배경 + `shadow-ring`). 터치 44px 이상, `alert/confirm` 금지(Sheet + toast). 독이 떠 있으므로 스크롤 영역 `pb-28` 이상. Tailwind 불투명도는 기본 스케일만(`bg-white/[.96]`). 다크 모드 미지원. 앱 안에 팀명 문자열 금지(푸터 "University of Suwon"), 영어 라벨 최소화.
+## 디자인 토큰 (tailwind.config.js / index.css) — 2026-12-08 "Plain Campus v2" (디자인 스킬 4종 적용)
+근거: 2026-12-08 사용자 지시로 서드파티 디자인 스킬 4종을 전역 설치(`C:\Users\sunwo\.claude\skills\` frontend-design · ui-ux-pro-max · design-taste-frontend · impeccable)하고 랜딩을 그 규칙으로 다시 돌림. 이전 "Plain Campus" 체크리스트(이모지 아이콘 금지 · 영어 대문자 소제목 금지 · 장식 그라데이션/블롭 금지 · 크림+테라코타 금지 · 똑같은 회색 그림자 카드 금지 · 작은 글씨 대비 4.5:1 · 제목 레벨 순서 · 지어낸 숫자/후기 금지)은 그대로 유효.
+스킬에서 받아 적용한 규칙(랜딩 기준):
+- h1은 카테고리를 이름 그대로("수원대학교 / 시설 신고 앱"), 첫 화면에 데이터 기반 사실 한 문장(`BUILDINGS/ZONES/DEPARTMENTS.length`). h1 위 eyebrow/킥커 금지, 제목 한 단어 강조(구 `.hl`) 금지 → `.hl` 삭제.
+- 메타 문자열의 띄운 가운뎃점("A · B") 금지, "→" 금지. 한글 복합어 가운뎃점(학생·교직원, QR·GPS)은 유지. 숫자 마커는 진짜 순서(워크플로 3단계)에만.
+- 스크롤 페이드인 전면 삭제(`landing/Reveal.tsx` 제거). 모션은 히어로 로드 1회 입장(`.enter` + `--i` 지연 110ms, `.enter-settle`)과 호버 레이어만. 호버 레이어(`@media (hover:hover) and (pointer:fine)`): 버튼 `.step` 1px 상승 + 눌림, 네이비 버튼 `data-navy` → `--navy-deep`, 링크 카드 `.lift` 2px, 사진 `.zoom img` 1.03, 화살표 `.arrow-go svg.arrow` 3px, 밑줄 `.link-draw` 그리기. 바운스 easing 금지(`--spring`은 ease-out-quint로 교체). `prefers-reduced-motion` 존중.
+- 이미지 아래 캡션 금지 → 촬영 크레딧은 푸터 한 줄. 히어로는 첫 화면(1440×900)을 혼자 채우고 제품 UI(PhoneMock)가 작업물. 섹션은 화면 1~2장. 좌우 콘텐츠 가장자리 동일(`WRAP = max-w-[1120px] px-4 sm:px-6`).
+- 주요 행동 문구 통일: 네비·히어로·클로즈 모두 "신고 앱 열기"(`MAIN_ACTION`). 버튼은 동사+목적어.
+- 브라우저 표면 테마: `::selection` 학교 노랑, `caret-color` 네이비, 다크 면 위 `.on-dark :focus-visible` 노랑 아웃라인.
+토큰:
+- 색: Ink `#0f172a` · Navy `#003670` · Navy-deep `#00264f`(호버) · Paper `#fff` · Mist `#f3f5f8` · Line `#dde3ea`(strong `#c9d1dc`) · Gold `#E9B800`(selection·다크 면 포커스만). 역할 색 user `#1a56db` · mid `#7c3aed`(히어로 `#6d28d9`) · admin `#0f9d58` · dev `#0f172a`는 헤더 단색과 작은 점/텍스트로만. AI 색은 `--ai-from #5b21b6` 단색(제품 안 AI 표시와 중간관리자 역할에만 바이올렛 허용). 텍스트 `ink-3 #5b6b80`(5.6:1) · `ink-4 #6f7d91`(4.6:1).
+- 타이포: 디스플레이 Hahmlet(함렛, 한글 세리프, Google Fonts `index.html` 링크, weight 500~700) = `font-display`/`--font-display`; 본문 Pretendard. `.display-xl`(Hahmlet 600, 자간 -0.015em, 행간 1.12; 랜딩 h1 44→64px, 홈 인사·로그인 제목도 사용), `.serif`(랜딩 h2 30→38px). 영어 대문자 eyebrow/알약 라벨 금지, 섹션은 한글 제목 + 한 줄 설명만.
+- 면: 그림자 대신 1px `border-line`. `.card`는 흰 바탕 + 보더. 글라스·블러·블롭·메시·grain 전부 없음. 레거시 클래스(`.aurora`·`.sheen`·`.glass*`·`.rounded-leaf`)는 호환용 단색.
+- 레이아웃: 랜딩은 흰 배경, 히어로 오른쪽 네이비 패널이 화면 오른쪽 끝까지 블리드(`lg:-right-[max(24px,calc((100vw-1120px)/2+24px))]`). 섹션 순서 히어로 → 처리 흐름(3단계 + `landing/AdminMock.tsx` 관리자 창) → 기능 5행(보더 행 + 사진) → 캠퍼스 사진(큰 사진 + 썸네일 6장 선택) → 역할 행 + 데모 계정 → 클로즈 + 3열 푸터. 그리드는 모바일에서 반드시 `grid-cols-1`(암시적 `auto` 열이 min-content로 넓어져 390px 가로 넘침 났던 버그). `.app-container` 폰(<768px)은 전체 폭, 데스크톱은 `#e6e9ee` 캔버스 위 412px 프레임.
+- 콘텐츠 규칙: 숫자는 데이터에서만, 추정 수치·후기·별점 금지. 이모지 아이콘 금지(lucide만). 실제 캠퍼스 사진 `public/photos/*.webp`(2025-11 촬영, 1000px, EXIF 제거). 버튼은 전부 pill, 입력은 채움형(`bg-surface-3` → 포커스 흰 배경 + `shadow-ring`). 터치 44px 이상, `alert/confirm` 금지(Sheet + toast). 독이 떠 있으므로 스크롤 영역 `pb-28` 이상. Tailwind 불투명도는 기본 스케일만. 다크 모드 미지원. 앱 안에 팀명 문자열 금지(푸터 "University of Suwon").
+- 검증 도구: UI 바꾼 뒤 `C:/Users/sunwo/.claude/skills/impeccable/scripts/impeccable detect --json --changed`(안티패턴 검사, 현재 0건). 스크린샷은 `npx vite preview --port 4173` + headless chromium CDP(1440·1024·768·390).
 
 ## 데모 계정 (코드 기준, 2026-11-07 확인)
 | 앱 | 아이디 | 비밀번호 |

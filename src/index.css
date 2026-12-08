@@ -2,9 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── 디자인 토큰 (2026-12-08 "Plain Campus" 리디자인) ─────────────────
-   원칙("AI 티" 체크리스트): 장식용 그라데이션·블롭·글라스 없음, 단색 면 + 1px 선으로 층을 나눈다.
-   사진이 있으면 사진을 크게, 없으면 단색. 작은 글자도 대비 4.5:1 이상. 강조는 교색(네이비·옐로) 한 쌍만. */
+/* ── 디자인 토큰 (2026-12-08 "Plain Campus" v2 — frontend-design·impeccable·tasteskill·ui-ux-pro-max 적용) ──
+   원칙: 장식용 그라데이션·블롭·글라스 없음, 단색 면 + 1px 선. 사진은 크게, 캡션 없음.
+   제목은 함렛(명조) 600, 본문은 Pretendard. 대담함은 히어로 네이비 패널 한 곳.
+   모션: 히어로 입장 1회 + 호버 응답(버튼 1px 스텝·사진 1.03 줌) + 클릭 교체. 스크롤 리빌 없음. */
 :root {
   --ink: #0f172a;
   --ink-2: #334155;
@@ -13,11 +14,15 @@
   --surface: #ffffff;
   --surface-2: #f5f6f8;
   --surface-3: #eceef2;
-  --line: #e4e7ec;
-  --line-strong: #cfd4dc;
+  --line: #dde3ea;
+  --line-strong: #c9d1dc;
   --brand: #1a56db;
   --navy: #003670;
-  --yellow: #E9B800;  /* 교색 — 형광펜 강조에만 */
+  --navy-deep: #00264f; /* 네이비 버튼 hover 단계 */
+  --yellow: #E9B800;  /* 교색 — 글자 선택·네이비 위 포커스 링에만 */
+  --font-display: 'Hahmlet', 'Noto Serif KR', 'Apple Myungjo', Batang, serif;
+  --ease: cubic-bezier(.2,.8,.2,1);
+  --ease-enter: cubic-bezier(.22,1,.36,1);
   --ok: #16a34a;
   --warn: #d97706;
   --danger: #dc2626;
@@ -27,7 +32,7 @@
   --radius-lg: 20px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: env(safe-area-inset-top, 0px);
-  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --spring: cubic-bezier(.22, 1, .36, 1); /* ease-out-quint, 바운스 없음 */
   --canvas-desktop: #e6e9ee;
   --aurora-a: #1a56db; /* 역할 색 헤더(단색). 이름은 호환용 */
 }
@@ -58,6 +63,11 @@ img { display: block; max-width: 100%; }
 
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
 button:focus:not(:focus-visible) { outline: none; }
+/* 어두운(네이비) 면 위에서는 교색 노랑 링 */
+.on-dark :focus-visible { outline-color: var(--yellow); }
+/* 브라우저 기본 표면도 팔레트로: 글자 선택은 교색 노랑, 캐럿은 네이비 */
+::selection { background: var(--yellow); color: var(--ink); }
+input, textarea { caret-color: var(--navy); }
 
 /* ── 모바일 프레임 ─────────────────────────────────────────── */
 /* 폰(<768px): 화면 폭 전부. 데스크톱: 연회색 단색 캔버스 위 412px 기기 프레임. */
@@ -101,12 +111,12 @@ button:focus:not(:focus-visible) { outline: none; }
 /* 호환용 — 더 이상 광택을 그리지 않음 */
 .sheen { position: relative; }
 
-/* 섹션 머리글용 서체 */
+/* 앱 안 섹션 머리글(고딕) */
 .display { letter-spacing: -0.025em; line-height: 1.15; }
-/* 큰 제목 — 700, 과한 자간 압축 없이 */
-.display-xl { font-weight: 700; letter-spacing: -0.03em; line-height: 1.08; text-wrap: balance; }
-/* 교색 형광펜 강조(그라데이션 글자 대신) */
-.hl { background: linear-gradient(transparent 58%, rgba(233,184,0,.55) 58%); padding: 0 .04em; }
+/* 큰 제목 — 함렛 명조 600. 랜딩 h1·홈 인사·로그인 제목 */
+.display-xl { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.015em; line-height: 1.12; text-wrap: balance; word-break: keep-all; }
+/* 랜딩 섹션 제목(명조) */
+.serif { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.012em; line-height: 1.2; text-wrap: balance; word-break: keep-all; }
 /* 호환용 모서리 — 전부 같은 둥근 모서리 */
 .rounded-leaf, .rounded-leaf-r { border-radius: 18px; }
 
@@ -114,8 +124,37 @@ button:focus:not(:focus-visible) { outline: none; }
 .safe-bottom { padding-bottom: calc(var(--safe-bottom) + 12px); }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-.press { transition: transform .18s var(--spring), opacity .12s ease, box-shadow .2s ease; }
-.press:active { transform: scale(.97); opacity: .92; }
+.press { transition: transform .15s var(--ease), opacity .12s ease, box-shadow .2s ease, background-color .15s ease, border-color .15s ease; }
+.press:active { transform: scale(.985); opacity: .94; }
+
+/* ── 호버 레이어(마우스 포인터일 때만; 터치는 :active만) ──────────── */
+@media (hover: hover) and (pointer: fine) {
+  /* 버튼: 1px 올라가고 색이 한 단계 진해진다 */
+  .step:hover { transform: translateY(-1px); }
+  .step:active { transform: translateY(1px) scale(.985); }
+  .step[data-navy]:hover { background: var(--navy-deep) !important; }
+  /* 링크가 있는 카드·행: 2px 들리고 선이 한 단계 진해진다 */
+  .lift { transition: transform .18s var(--ease), border-color .18s ease, background-color .18s ease; }
+  .lift:hover { transform: translateY(-2px); border-color: var(--line-strong); }
+  /* 링크 안의 사진: 프레임 안에서 1.03 줌(프레임은 커지지 않음) */
+  .zoom img { transition: transform .6s var(--ease); }
+  .zoom:hover img { transform: scale(1.03); }
+  /* 행 끝 화살표: 3px 전진 */
+  .arrow-go svg.arrow { transition: transform .15s var(--ease); }
+  .arrow-go:hover svg.arrow { transform: translateX(3px); }
+}
+/* 글 속 링크·내비 단어: 1px 밑줄이 왼쪽에서 그려진다 */
+.link-draw { background-image: linear-gradient(currentColor, currentColor); background-repeat: no-repeat; background-size: 0 1px; background-position: 0 100%; transition: background-size .15s var(--ease), color .15s ease; padding-bottom: 2px; }
+.link-draw:hover, .link-draw:focus-visible { background-size: 100% 1px; }
+
+/* ── 히어로 입장(페이지 로드 1회) — 제목 줄, 리드, 버튼, 폰이 차례로 자리 잡는다 ── */
+@keyframes enter-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes enter-settle { from { opacity: 0; transform: translateY(24px) scale(.985); } to { opacity: 1; transform: none; } }
+.enter { animation: enter-up .6s var(--ease-enter) both; animation-delay: calc(var(--i, 0) * 110ms); }
+.enter-settle { animation: enter-settle .8s var(--ease-enter) both; animation-delay: 240ms; }
+/* 사진 교체: 새 사진이 .25s에 떠오른다 */
+@keyframes photo-in { from { opacity: 0; } to { opacity: 1; } }
+.photo-in { animation: photo-in .25s ease both; }
 /* AI 포인트 — 단색 바이올렛(이름은 호환용) */
 .ai-gradient { background: var(--ai-from); }
 .ai-mesh { background: var(--ai-from); }

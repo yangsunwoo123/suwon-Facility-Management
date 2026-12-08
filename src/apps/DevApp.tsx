@@ -60,7 +60,7 @@ export default function DevApp() {
           <span className="w-10 h-10 rounded-[14px] bg-white/10 ring-1 ring-white/15 flex items-center justify-center shrink-0"><SquareTerminal size={18} /></span>
           <div className="flex-1 min-w-0 leading-tight">
             <h1 className="text-[16px] font-extrabold tracking-tight truncate">시스템 콘솔</h1>
-            <p className="text-[11px] text-white/60 font-semibold">수원대학교 시설관리 · 2학기</p>
+            <p className="text-[11px] text-white/60 font-semibold">수원대학교 시설관리 시스템 콘솔</p>
           </div>
           <SyncDot inverted />
           <IconButton label="로그아웃" onClick={logout} inverted><LogOut size={19} /></IconButton>

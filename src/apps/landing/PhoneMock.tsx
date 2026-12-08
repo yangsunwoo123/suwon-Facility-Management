@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Bell, Camera, ChevronLeft, CloudCheck, Copy, MapPin, QrCode, TriangleAlert } from 'lucide-react';
 import { AiBadge, Badge, PriorityBadge } from '../../components/ui';
 
@@ -9,7 +10,7 @@ export default function PhoneMock() {
   return (
     <div className="relative mx-auto w-full max-w-[390px]">
       {/* 프레임 */}
-      <div className="relative rounded-[44px] bg-ink p-[10px] shadow-float ring-1 ring-black/40">
+      <div className="relative rounded-[44px] bg-ink p-[10px] shadow-float ring-1 ring-white/20">
         <div aria-hidden className="absolute left-1/2 -translate-x-1/2 top-[10px] w-28 h-7 bg-ink rounded-b-2xl z-10" />
         <div className="relative rounded-[34px] bg-surface-2 overflow-hidden">
           {/* 상태 바 */}
@@ -22,7 +23,7 @@ export default function PhoneMock() {
             <span className="w-9 h-9 rounded-full flex items-center justify-center text-ink-2"><ChevronLeft size={20} /></span>
             <span className="text-[15px] font-extrabold text-ink">신고 작성</span>
             <span className="ml-auto inline-flex items-center gap-1 text-[10.5px] font-bold text-ink-3 bg-white border border-line rounded-full px-2 h-6">
-              <QrCode size={11} />경영공학대학 · 앞 인도
+              <QrCode size={11} />경영공학대학 앞 인도
             </span>
           </div>
 
@@ -35,7 +36,7 @@ export default function PhoneMock() {
               <div className="absolute left-[57%] top-[64%] w-[40%] h-[33%] rounded-md border-2 border-ai-to shadow-[0_0_0_2px_rgba(255,255,255,.35)]">
                 <span aria-hidden className="absolute -left-[2px] -top-[2px] w-3 h-3 border-l-[3px] border-t-[3px] border-white rounded-tl" />
                 <span aria-hidden className="absolute -right-[2px] -bottom-[2px] w-3 h-3 border-r-[3px] border-b-[3px] border-white rounded-br" />
-                <span className="absolute -top-3 left-0 whitespace-nowrap text-[9.5px] font-extrabold text-white bg-ai-to rounded-full px-1.5 py-[1px] shadow-card">경계석 파손 · 94%</span>
+                <span className="absolute -top-3 left-0 whitespace-nowrap text-[9.5px] font-extrabold text-white bg-ai-to rounded-full px-1.5 py-[1px] shadow-card">경계석 파손 94%</span>
               </div>
               <div aria-hidden className="absolute left-0 right-0 h-[2px] bg-ai-to shadow-[0_0_14px_2px_rgba(37,99,235,.7)] animate-scan" />
               <div className="absolute left-2 bottom-2 inline-flex items-center gap-1 text-[10.5px] font-bold text-white/95 bg-ink/55 backdrop-blur rounded-full px-2 h-6">
@@ -73,7 +74,7 @@ export default function PhoneMock() {
               <span className="w-8 h-8 rounded-xl ai-gradient text-white flex items-center justify-center shrink-0"><Copy size={15} /></span>
               <div className="flex-1 min-w-0">
                 <div className="text-[12px] font-extrabold text-ai-ink">비슷한 신고 1건 발견</div>
-                <div className="text-[11px] text-ink-3 truncate">그제 · 같은 구역 · "보도 경계석 깨짐"</div>
+                <div className="text-[11px] text-ink-3 truncate">그제, 같은 구역에서 "보도 경계석 깨짐"</div>
               </div>
               <span className="text-[11px] font-extrabold text-ai-ink whitespace-nowrap">저도 겪었어요</span>
             </div>
@@ -86,18 +87,18 @@ export default function PhoneMock() {
       </div>
 
       {/* 플로팅 카드 (데스크톱) */}
-      <div className="hidden md:flex absolute -left-16 top-[26%] items-center gap-2.5 bg-ink text-white rounded-2xl px-3.5 py-2.5 shadow-float animate-fade-up" style={{ animationDelay: '500ms', animationDuration: '.7s' }}>
-        <span className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center"><Bell size={15} /></span>
+      <div className="hidden md:flex absolute -left-16 top-[26%] items-center gap-2.5 bg-white border border-line text-ink rounded-2xl px-3.5 py-2.5 shadow-float enter" style={{ '--i': 7 } as CSSProperties}>
+        <span className="w-8 h-8 rounded-xl text-white flex items-center justify-center" style={{ background: '#16a34a' }}><Bell size={15} /></span>
         <div className="leading-tight">
           <div className="text-[12px] font-extrabold">처리 완료</div>
-          <div className="text-[11px] text-white/65">일반관리팀 · 방금</div>
+          <div className="text-[11px] text-ink-3">일반관리팀, 방금</div>
         </div>
       </div>
-      <div className="hidden md:flex absolute -right-12 bottom-[22%] items-center gap-2.5 bg-white border border-line rounded-2xl px-3.5 py-2.5 shadow-float animate-fade-up" style={{ animationDelay: '700ms', animationDuration: '.7s' }}>
-        <span className="w-8 h-8 rounded-xl text-white flex items-center justify-center" style={{ background: '#0f9d58' }}><QrCode size={15} /></span>
+      <div className="hidden md:flex absolute -right-12 bottom-[22%] items-center gap-2.5 bg-white border border-line rounded-2xl px-3.5 py-2.5 shadow-float enter" style={{ '--i': 9 } as CSSProperties}>
+        <span className="w-8 h-8 rounded-xl text-white flex items-center justify-center" style={{ background: '#003670' }}><QrCode size={15} /></span>
         <div className="leading-tight">
           <div className="text-[12px] font-extrabold text-ink">QR 스캔됨</div>
-          <div className="text-[11px] text-ink-3">경영공학대학 · 5구역</div>
+          <div className="text-[11px] text-ink-3">경영공학대학, 5구역</div>
         </div>
       </div>
     </div>

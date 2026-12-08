@@ -32,7 +32,7 @@ export const FEATURES: Feature[] = [
   },
   {
     id: 'qr', icon: QrCode, color: '#0f9d58', photo: '/photos/tactile.webp', photoAlt: '점자 보도블록이 깔린 캠퍼스 인도 사진',
-    title: 'QR · GPS 위치 입력',
+    title: 'QR·GPS 위치 입력',
     benefit: '건물을 찾아 고르지 않아도 됩니다.',
     how: 'QR 스티커를 찍으면 건물·층·위치가 바로 채워지고, 스티커가 없는 곳에서는 GPS로 가장 가까운 건물을 추천합니다.',
   },
@@ -40,17 +40,17 @@ export const FEATURES: Feature[] = [
     id: 'realtime', icon: BellRing, color: '#d97706',
     title: '실시간 처리 알림',
     benefit: '내 신고가 어디까지 왔는지 바로 압니다.',
-    how: 'Supabase 실시간 동기화로 모든 기기가 같은 화면을 보고, PWA 알림으로 처리 상태를 받습니다.',
+    how: '모든 기기가 같은 화면을 실시간으로 보고, 처리 상태가 바뀌면 앱 알림으로 받습니다.',
   },
   {
     id: 'risk', icon: Flame, color: '#dc2626', photo: '/photos/hall.webp', photoAlt: '수원대학교 건물 외관 사진',
-    title: '위험도 히트맵 + AI 주간 예방정비 리포트',
+    title: '위험도 히트맵과 주간 예방정비 리포트',
     benefit: '고장이 나기 전에 점검할 곳을 알려 줍니다.',
     how: '건물별 위험도 점수를 지도에 칠하고, 다음 주 점검 권고를 AI가 리포트로 정리합니다.',
   },
 ];
 
-/** 랜딩 사진 스트립 — 2025-11 직접 촬영한 캠퍼스 사진(public/photos, 1000px webp) */
+/** 랜딩 캠퍼스 사진 — 2025-11 직접 촬영(public/photos, 1000px webp). cap은 대체 텍스트에만 쓴다(사진 아래 캡션 없음) */
 export const CAMPUS_PHOTOS: { src: string; cap: string }[] = [
   { src: '/photos/gate.webp', cap: '정문' },
   { src: '/photos/entrance.webp', cap: '경영공학대학 출입문' },
@@ -70,9 +70,9 @@ export interface Step {
 }
 
 export const STEPS: Step[] = [
-  { n: 1, who: '학생 · 교직원', title: '신고', desc: '사진 또는 QR 스티커로 접수합니다. AI가 분류와 담당부서를 정합니다.', color: ROLE_COLORS.user, icon: Smartphone },
+  { n: 1, who: '학생·교직원', title: '신고', desc: '사진 또는 QR 스티커로 접수합니다. AI가 분류와 담당부서를 정합니다.', color: ROLE_COLORS.user, icon: Smartphone },
   { n: 2, who: '중간관리자', title: '1차 승인', desc: '학과·건물 담당자가 검토하고, 공문·시설보수신청서를 자동 생성합니다.', color: ROLE_COLORS.mid, icon: ClipboardCheck },
-  { n: 3, who: '관리자', title: '처리', desc: '환경관리팀 6구역 · 전기팀 · 소방팀 · 일반관리팀이 처리하고 완료 알림을 보냅니다.', color: ROLE_COLORS.admin, icon: Wrench },
+  { n: 3, who: '관리자', title: '처리', desc: '환경관리팀 6개 구역과 전기팀, 소방팀, 일반관리팀이 처리하고 완료 알림을 보냅니다.', color: ROLE_COLORS.admin, icon: Wrench },
 ];
 
 export interface RoleCard {
@@ -86,15 +86,15 @@ export interface RoleCard {
 
 export const ROLES: RoleCard[] = [
   {
-    path: '/user', key: 'user', title: '학생 · 교직원',
+    path: '/user', key: 'user', title: '학생·교직원',
     desc: '시설 이상 신고와 체육시설 대관을 한 곳에서.',
-    chips: ['AI 사진 신고', 'QR · GPS 위치', '체육시설 대관'],
+    chips: ['AI 사진 신고', 'QR·GPS 위치', '체육시설 대관'],
     color: ROLE_COLORS.user,
   },
   {
     path: '/midadmin', key: 'mid', title: '중간관리자',
     desc: '담당 구역 신고를 1차 검토하고 관리팀에 전달.',
-    chips: ['1차 승인 · 반려', 'AI 공문 초안', '시설보수신청서'],
+    chips: ['1차 승인과 반려', 'AI 공문 초안', '시설보수신청서'],
     color: ROLE_COLORS.mid,
   },
   {
@@ -110,7 +110,7 @@ export interface AccountGroup { key: 'user' | 'mid' | 'admin' | 'dev' | 'sports'
 
 export const ACCOUNT_GROUPS: AccountGroup[] = [
   {
-    key: 'user', name: '학생 · 교직원', path: '/user', color: ROLE_COLORS.user,
+    key: 'user', name: '학생·교직원', path: '/user', color: ROLE_COLORS.user,
     rows: [1, 2, 3, 4, 5].map(n => ({ id: `user${n}`, pw: '1234', note: `사용자 ${n}` })),
   },
   {
@@ -120,12 +120,12 @@ export const ACCOUNT_GROUPS: AccountGroup[] = [
   {
     key: 'admin', name: '관리자', path: '/admin', color: ROLE_COLORS.admin,
     rows: [
-      { id: 'admin', pw: '1234 · admin', note: '통합 관리자 (전체 구역)' },
-      ...[1, 2, 3, 4, 5, 6].map(n => ({ id: `mgr_${n}`, pw: '1234 · admin', note: `환경관리팀 ${n}구역` })),
-      { id: 'elec_mgr', pw: '1234 · admin', note: '전기팀' },
-      { id: 'fire_mgr', pw: '1234 · admin', note: '소방팀' },
-      { id: 'general_mgr', pw: '1234 · admin', note: '일반관리팀' },
-      { id: 'rental', pw: '1234 · admin', note: '시설 대관팀' },
+      { id: 'admin', pw: '1234 또는 admin', note: '통합 관리자 (전체 구역)' },
+      ...[1, 2, 3, 4, 5, 6].map(n => ({ id: `mgr_${n}`, pw: '1234 또는 admin', note: `환경관리팀 ${n}구역` })),
+      { id: 'elec_mgr', pw: '1234 또는 admin', note: '전기팀' },
+      { id: 'fire_mgr', pw: '1234 또는 admin', note: '소방팀' },
+      { id: 'general_mgr', pw: '1234 또는 admin', note: '일반관리팀' },
+      { id: 'rental', pw: '1234 또는 admin', note: '시설 대관팀' },
     ],
   },
   {

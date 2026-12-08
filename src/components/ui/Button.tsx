@@ -41,10 +41,11 @@ export default function Button({
   return (
     <button
       disabled={disabled || loading}
-      className={`press inline-flex items-center justify-center font-bold whitespace-nowrap select-none rounded-full
+      className={`press step inline-flex items-center justify-center font-bold whitespace-nowrap select-none rounded-full
         disabled:opacity-50 disabled:pointer-events-none transition-colors
         ${SIZES[size]} ${VARIANTS[variant]} ${full ? 'w-full' : ''} ${className}`}
       style={{ ...bg, ...style }}
+      data-navy={variant === 'primary' && accent === '#003670' ? '' : undefined}
       {...rest}
     >
       {loading ? <Loader2 size={16} className="animate-spin" /> : icon}

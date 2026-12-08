@@ -25,12 +25,12 @@ export default function DemoAccounts() {
         onClick={() => setOpen(v => !v)}
         aria-expanded={open}
         aria-controls="demo-accounts-panel"
-        className="press w-full flex items-center gap-3 px-5 sm:px-6 py-5 text-left hover:bg-surface-2"
+        className="press w-full flex items-center gap-3 px-5 sm:px-6 py-5 text-left hover:bg-surface-2 min-h-[44px]"
       >
         <span className="w-11 h-11 rounded-xl bg-surface-3 text-ink-2 flex items-center justify-center shrink-0"><KeyRound size={20} /></span>
         <span className="flex-1 min-w-0">
           <span className="block display text-[17px] font-bold">데모 계정 {total}개</span>
-          <span className="block text-[13px] text-ink-3 mt-0.5">아이디를 탭하면 복사됩니다 · 비밀번호는 모두 1234</span>
+          <span className="block text-[13px] text-ink-3 mt-0.5">아이디를 탭하면 복사됩니다. 비밀번호는 모두 1234입니다.</span>
         </span>
         <ChevronDown size={20} className={`text-ink-3 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
       </button>

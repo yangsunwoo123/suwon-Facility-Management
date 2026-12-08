@@ -5,6 +5,8 @@ export default {
     extend: {
       fontFamily: {
         sans: ['Pretendard Variable', 'Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', 'Apple SD Gothic Neo', 'Noto Sans KR', 'sans-serif'],
+        // 제목용 한글 명조(함렛) — 공문·대학 발행물의 목소리. 랜딩 h1/h2, 홈 인사, 로그인 제목
+        display: ['Hahmlet', 'Noto Serif KR', 'Apple Myungjo', 'Batang', 'serif'],
       },
       colors: {
         // 브랜드 (수원대 네이비)
@@ -32,7 +34,7 @@ export default {
         ink: { DEFAULT: '#0f172a', 2: '#334155', 3: '#5b6b80', 4: '#6f7d91' },
         // 2026-12 리디자인: 단색 면 + 1px 선. 카드는 보더로 구분, 그림자는 최소
         surface: { DEFAULT: '#ffffff', 2: '#f5f6f8', 3: '#eceef2' },
-        line: { DEFAULT: '#e4e7ec', strong: '#cfd4dc' },
+        line: { DEFAULT: '#dde3ea', strong: '#c9d1dc' },
         ok: '#16a34a', warn: '#d97706', danger: '#dc2626', info: '#2563eb',
       },
       borderRadius: {

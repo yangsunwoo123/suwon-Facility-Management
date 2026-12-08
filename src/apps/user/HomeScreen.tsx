@@ -55,7 +55,7 @@ export default function HomeScreen(p: Props) {
   return (
     <div className="app-container pb-32">
       {/* ── 역할 색 단색 헤더 ── */}
-      <div className="aurora overflow-hidden rounded-b-[28px] px-5 pb-16" style={{ paddingTop: 'calc(var(--safe-top) + 14px)', ['--aurora-a' as string]: '#1a56db' }}>
+      <div className="aurora overflow-hidden rounded-b-[28px] px-5 pb-7" style={{ paddingTop: 'calc(var(--safe-top) + 14px)', ['--aurora-a' as string]: '#1a56db' }}>
         <div className="relative flex items-center justify-between">
           <SyncDot inverted />
           <div className="flex items-center gap-1.5">
@@ -76,8 +76,8 @@ export default function HomeScreen(p: Props) {
         </div>
       </div>
 
-      {/* ── 헤드라인 CTA: AI 사진 신고 (헤더 끝에 걸쳐 있음) ── */}
-      <div className="px-4 -mt-10 relative z-10">
+      {/* ── 헤드라인 CTA: AI 사진 신고 (헤더 아래, 겹치지 않음) ── */}
+      <div className="px-4 mt-4 relative">
         <button
           onClick={() => p.onAiReport()}
           className="press w-full text-left rounded-2xl p-5 bg-ai-from text-white animate-fade-up relative"

@@ -72,7 +72,7 @@ export function MidDashboard({
           subtitle={<span className="flex items-center gap-1.5 text-white/80"><MapPin size={12} />{zone}구역 · {title}</span>}
           right={<><SyncDot inverted /><IconButton inverted label="로그아웃" onClick={() => setLogoutAsk(true)}><LogOut size={19} /></IconButton></>}
         />
-        <div className="relative px-4 pb-8 pt-1 animate-fade-up">
+        <div className="relative px-4 pb-6 pt-1 animate-fade-up">
           <div className="text-[12.5px] font-bold text-white/80 flex items-center gap-1.5"><ClipboardCheck size={14} /> 1차 검토</div>
           <div className="mt-1 display text-[32px] font-extrabold tabular-nums">검토 대기 {pending.length}건</div>
           <div className="mt-2 flex items-center gap-2 flex-wrap">
@@ -83,7 +83,7 @@ export function MidDashboard({
         </div>
       </div>
 
-      <Section className="-mt-5 relative">
+      <Section className="mt-3 relative">
         <Card padded={false} className="p-1.5">
           <Segmented
             value={tab}
