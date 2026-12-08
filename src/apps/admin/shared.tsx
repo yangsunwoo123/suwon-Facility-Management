@@ -112,7 +112,7 @@ export function AiAnalysisCard({ analysis, className = '' }: { analysis: AiAnaly
   return (
     <div
       className={`rounded-xl2 p-4 border ${className}`}
-      style={{ background: 'linear-gradient(160deg, #f6f3ff 0%, #eef4ff 100%)', borderColor: '#ddd6fe' }}
+      style={{ background: '#f6f3ff', borderColor: '#ddd6fe' }}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-2">

@@ -715,7 +715,7 @@ ${names}` : names);
             </div>
           </Group>
 
-          <Card className="border-ai-from/20" style={{ background: 'linear-gradient(180deg, #faf8ff 0%, #ffffff 80%)' }}>
+          <Card className="border-ai-from/20" style={{ background: '#faf8ff' }}>
             <div className="flex items-center gap-2">
               <span className="w-9 h-9 rounded-xl ai-gradient text-white flex items-center justify-center shrink-0"><Sparkles size={16} /></span>
               <div className="min-w-0">
@@ -964,7 +964,7 @@ ${names}` : names);
           </Card>
 
           {returnPhotoUrl && (
-            <Card className="animate-fade-up border-ai-from/15" style={{ animationDelay: '90ms', background: 'linear-gradient(180deg, #faf8ff 0%, #ffffff 70%)' }}>
+            <Card className="animate-fade-up border-ai-from/15" style={{ animationDelay: '90ms', background: '#faf8ff' }}>
               <div className="flex items-center gap-2">
                 <span className="w-9 h-9 rounded-xl ai-gradient text-white flex items-center justify-center shrink-0"><Sparkles size={16} /></span>
                 <div className="min-w-0 flex-1">

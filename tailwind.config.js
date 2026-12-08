@@ -28,25 +28,23 @@ export default {
           dev: '#0f172a',
         },
         // AI 기능 전용 포인트 (바이올렛 → 블루 그라디언트의 두 끝)
-        ai: { from: '#6d28d9', to: '#2563eb', soft: '#f3f0ff', ink: '#4c1d95' },
-        ink: { DEFAULT: '#0f172a', 2: '#334155', 3: '#64748b', 4: '#94a3b8' },
-        // 2026 리디자인: 캔버스는 아주 연한 블루그레이, 카드는 보더 대신 그림자로 떠 보이게
-        surface: { DEFAULT: '#ffffff', 2: '#f5f7fb', 3: '#eceff5' },
-        line: { DEFAULT: '#e8ecf3', strong: '#cfd6e2' },
+        ai: { from: '#5b21b6', to: '#5b21b6', soft: '#f3f0ff', ink: '#4c1d95' },
+        ink: { DEFAULT: '#0f172a', 2: '#334155', 3: '#5b6b80', 4: '#6f7d91' },
+        // 2026-12 리디자인: 단색 면 + 1px 선. 카드는 보더로 구분, 그림자는 최소
+        surface: { DEFAULT: '#ffffff', 2: '#f5f6f8', 3: '#eceef2' },
+        line: { DEFAULT: '#e4e7ec', strong: '#cfd4dc' },
         ok: '#16a34a', warn: '#d97706', danger: '#dc2626', info: '#2563eb',
       },
       borderRadius: {
         xl2: '24px', xl3: '32px', xl4: '40px',
       },
       boxShadow: {
-        // 여러 겹의 아주 연한 그림자 — 보더 없는 카드가 캔버스 위에 살짝 떠 보이게
-        card: '0 1px 2px rgba(15,23,42,0.03), 0 4px 14px -6px rgba(15,23,42,0.08), 0 16px 40px -24px rgba(15,23,42,0.12)',
+        card: '0 1px 2px rgba(15,23,42,0.04)',
         float: '0 18px 48px -16px rgba(15,23,42,0.28), 0 4px 12px -6px rgba(15,23,42,0.12)',
         dock: '0 12px 40px -12px rgba(15,23,42,0.28), 0 0 0 1px rgba(15,23,42,0.04)',
         nav: '0 -8px 24px -16px rgba(15,23,42,0.25)',
         ring: '0 0 0 4px rgba(26,86,219,0.14)',
         inset: 'inset 0 1px 0 rgba(255,255,255,0.35)',
-        glow: '0 0 0 1px rgba(255,255,255,0.08), 0 24px 60px -20px rgba(99,102,241,0.55)',
       },
       keyframes: {
         'fade-up': { '0%': { opacity: 0, transform: 'translateY(12px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } },
@@ -57,13 +55,6 @@ export default {
         'pulse-ring': { '0%': { transform: 'scale(1)', opacity: 0.6 }, '100%': { transform: 'scale(1.9)', opacity: 0 } },
         'scan': { '0%': { top: '0%' }, '50%': { top: '100%' }, '100%': { top: '0%' } },
         float: { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-6px)' } },
-        drift: { '0%': { transform: 'translate3d(0,0,0) scale(1)' }, '50%': { transform: 'translate3d(24px,-18px,0) scale(1.08)' }, '100%': { transform: 'translate3d(0,0,0) scale(1)' } },
-        aurora: { '0%': { backgroundPosition: '0% 0%' }, '100%': { backgroundPosition: '100% 100%' } },
-        morph: {
-          '0%': { borderRadius: '62% 38% 46% 54% / 60% 40% 60% 40%' },
-          '50%': { borderRadius: '40% 60% 58% 42% / 45% 55% 45% 55%' },
-          '100%': { borderRadius: '55% 45% 40% 60% / 60% 42% 58% 40%' },
-        },
       },
       animation: {
         'fade-up': 'fade-up .45s cubic-bezier(.2,.8,.2,1) both',
@@ -74,9 +65,6 @@ export default {
         'pulse-ring': 'pulse-ring 1.6s ease-out infinite',
         scan: 'scan 2.2s ease-in-out infinite',
         float: 'float 4s ease-in-out infinite',
-        drift: 'drift 14s ease-in-out infinite',
-        aurora: 'aurora 18s ease-in-out infinite alternate',
-        morph: 'morph 12s ease-in-out infinite alternate',
       },
     },
   },

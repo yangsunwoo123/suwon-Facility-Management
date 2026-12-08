@@ -21,7 +21,7 @@ export default function ToastHost() {
 
   if (!items.length) return null;
   return (
-    <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-24px)] max-w-[366px] flex flex-col gap-2 pointer-events-none" style={{ marginTop: 'var(--safe-top)' }}>
+    <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-24px)] max-w-[388px] flex flex-col gap-2 pointer-events-none" style={{ marginTop: 'var(--safe-top)' }}>
       {items.map(t => {
         const tone = TONE[t.tone ?? 'info'];
         return (

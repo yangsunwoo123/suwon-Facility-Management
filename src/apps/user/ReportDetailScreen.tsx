@@ -57,7 +57,7 @@ export default function ReportDetailScreen({ report: r, userName, onBack }: { re
         </Card>
 
         {ai && (
-          <Card className="animate-fade-up border-ai-from/15" style={{ animationDelay: '120ms', background: 'linear-gradient(180deg, #faf8ff 0%, #ffffff 60%)' }}>
+          <Card className="animate-fade-up border-ai-from/15" style={{ animationDelay: '120ms', background: '#faf8ff' }}>
             <div className="flex items-center justify-between">
               <AiBadge size="sm" />
               <span className="text-[12px] font-extrabold ai-text">확신도 {Math.round(ai.confidence * 100)}%</span>

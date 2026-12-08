@@ -54,14 +54,14 @@ export function AdminHeader({
   name: string; scope: string; pendingCount: number; onBell: () => void; onLogout: () => void; onNameTap?: () => void;
 }) {
   return (
-    <header className="no-print sticky top-0 z-30 aurora text-white" style={{ paddingTop: 'var(--safe-top)', ['--aurora-a' as string]: ADMIN_COLOR, ['--aurora-b' as string]: '#0ea5e9', ['--aurora-c' as string]: '#22c55e' }}>
+    <header className="no-print sticky top-0 z-30 aurora text-white" style={{ paddingTop: 'var(--safe-top)', ['--aurora-a' as string]: ADMIN_COLOR }}>
       <div className="mx-auto max-w-[1100px] h-16 px-4 flex items-center gap-2.5">
         <button onClick={onNameTap} className="press flex-1 min-w-0 text-left flex items-center gap-3">
-          <span className="w-10 h-10 rounded-leaf flex items-center justify-center text-white font-extrabold text-[15px] shrink-0 sheen ring-1 ring-white/20" style={{ background: `linear-gradient(135deg, ${ADMIN_COLOR}, #047857)` }}>
+          <span className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-[15px] shrink-0 bg-white/20">
             {name.slice(0, 1)}
           </span>
           <span className="min-w-0">
-            <span className="block text-[11.5px] font-bold text-white/60 truncate">관리자 · {scope}</span>
+            <span className="block text-[11.5px] font-semibold text-white/90 truncate">관리자 · {scope}</span>
             <span className="block display text-[18px] font-extrabold truncate">{name}</span>
           </span>
         </button>
@@ -79,8 +79,8 @@ export function NewReportBanner({ report, onOpen, onClose }: { report: IssueRepo
   return (
     <div className="no-print mx-auto max-w-[1100px] px-4 pt-3 animate-pop">
       <div
-        className="sheen rounded-[22px] p-3 pl-4 flex items-center gap-3 shadow-float text-white"
-        style={{ background: urgent ? 'linear-gradient(135deg,#ef4444,#b91c1c)' : 'linear-gradient(135deg,#1a56db,#1241b8)' }}
+        className="rounded-[20px] p-3 pl-4 flex items-center gap-3 shadow-float text-white"
+        style={{ background: urgent ? '#dc2626' : '#1a56db' }}
         role="status"
       >
         <span className="relative w-10 h-10 rounded-full bg-white/15 flex items-center justify-center shrink-0">

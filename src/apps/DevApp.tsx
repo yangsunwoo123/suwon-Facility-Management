@@ -55,7 +55,7 @@ export default function DevApp() {
 
   return (
     <div className="app-container flex flex-col">
-      <header className="sticky top-0 z-30 text-white" style={{ background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)', paddingTop: 'var(--safe-top)' }}>
+      <header className="sticky top-0 z-30 text-white" style={{ background: '#0f172a', paddingTop: 'var(--safe-top)' }}>
         <div className="flex items-center gap-3 px-4 h-14">
           <span className="w-10 h-10 rounded-[14px] bg-white/10 ring-1 ring-white/15 flex items-center justify-center shrink-0"><SquareTerminal size={18} /></span>
           <div className="flex-1 min-w-0 leading-tight">

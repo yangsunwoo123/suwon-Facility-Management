@@ -84,7 +84,7 @@ export function ReportHub({
           <div className="grid gap-2.5 md:grid-cols-2">
             {saved.map((r, i) => (
               <button key={r.id} onClick={() => onOpen(r)} className="press w-full text-left bg-white border border-line rounded-xl2 shadow-card p-4 flex items-center gap-3 animate-fade-up" style={{ animationDelay: `${i * 40}ms` }}>
-                <span className="w-11 h-11 rounded-xl flex items-center justify-center text-white shrink-0" style={{ background: r.model === 'offline-template' ? '#64748b' : 'linear-gradient(135deg,#6d28d9,#2563eb)' }}><FileText size={18} /></span>
+                <span className="w-11 h-11 rounded-xl flex items-center justify-center text-white shrink-0" style={{ background: r.model === 'offline-template' ? '#64748b' : '#5b21b6' }}><FileText size={18} /></span>
                 <span className="flex-1 min-w-0">
                   <span className="flex items-center gap-2">
                     <span className="text-[14.5px] font-extrabold text-ink">{fmtRange(r.weekStart, r.weekEnd)}</span>

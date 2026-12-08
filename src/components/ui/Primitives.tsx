@@ -12,7 +12,7 @@ export function EmptyState({ icon, title, desc, action, className = '' }: {
 }) {
   return (
     <div className={`flex flex-col items-center text-center py-12 px-6 ${className}`}>
-      <div className="w-[68px] h-[68px] rounded-[22px] bg-gradient-to-br from-surface-2 to-surface-3 text-ink-4 flex items-center justify-center mb-4 shadow-inset">
+      <div className="w-[68px] h-[68px] rounded-[22px] bg-surface-3 text-ink-3 flex items-center justify-center mb-4">
         {icon ?? <Inbox size={28} />}
       </div>
       <p className="text-[15.5px] font-extrabold text-ink tracking-tight">{title}</p>

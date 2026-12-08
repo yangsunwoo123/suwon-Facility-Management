@@ -64,9 +64,7 @@ export function MidDashboard({
 
   return (
     <div className="pb-10 min-h-screen">
-      <div className="relative text-white rounded-b-[32px] overflow-hidden sheen" style={{ background: 'radial-gradient(120% 90% at 100% 0%, rgba(255,255,255,.22), transparent 55%), linear-gradient(135deg, #8b5cf6 0%, #4c1d95 100%)', boxShadow: '0 24px 48px -24px rgba(76,29,149,.55)' }}>
-        <div className="absolute -right-12 -top-14 w-52 h-52 rounded-full bg-white/10 blur-sm animate-float" />
-        <div className="absolute right-10 -bottom-10 w-32 h-32 rounded-full bg-white/10" />
+      <div className="relative text-white rounded-b-[28px] overflow-hidden" style={{ background: '#6d28d9' }}>
         <TopBar
           inverted
           large
@@ -182,7 +180,7 @@ export function MidDetail({
         {r.aiAnalysis && <AiAnalysisCard analysis={r.aiAnalysis} className="animate-fade-up" />}
 
         {pending && (
-          <Card className="animate-fade-up border-ai-from/15" style={{ animationDelay: '60ms', background: 'linear-gradient(180deg, #faf8ff 0%, #ffffff 70%)' }}>
+          <Card className="animate-fade-up border-ai-from/15" style={{ animationDelay: '60ms', background: '#faf8ff' }}>
             <div className="flex items-center gap-2">
               <span className="w-9 h-9 rounded-xl ai-gradient text-white flex items-center justify-center shrink-0"><Sparkles size={16} /></span>
               <div className="flex-1 min-w-0">

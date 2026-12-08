@@ -13,36 +13,36 @@ async function copyText(text: string, what: string) {
   }
 }
 
-/** 접이식 데모 계정 표 (다크 글라스). 아이디·비밀번호를 탭하면 클립보드로 복사 */
+/** 접이식 데모 계정 표. 아이디·비밀번호를 탭하면 클립보드로 복사 */
 export default function DemoAccounts() {
   const [open, setOpen] = useState(false);
   const total = ACCOUNT_GROUPS.reduce((n, g) => n + g.rows.length, 0);
 
   return (
-    <div className="glass-ink rounded-xl3 overflow-hidden text-white">
+    <div className="bg-white border border-line rounded-2xl overflow-hidden text-ink">
       <button
         type="button"
         onClick={() => setOpen(v => !v)}
         aria-expanded={open}
         aria-controls="demo-accounts-panel"
-        className="press w-full flex items-center gap-3 px-5 sm:px-6 py-5 text-left hover:bg-white/5"
+        className="press w-full flex items-center gap-3 px-5 sm:px-6 py-5 text-left hover:bg-surface-2"
       >
-        <span className="w-12 h-12 rounded-leaf bg-white/10 text-white flex items-center justify-center shrink-0 ring-1 ring-white/15"><KeyRound size={20} /></span>
+        <span className="w-11 h-11 rounded-xl bg-surface-3 text-ink-2 flex items-center justify-center shrink-0"><KeyRound size={20} /></span>
         <span className="flex-1 min-w-0">
-          <span className="block display text-[18px] font-extrabold">데모 계정 {total}개</span>
-          <span className="block text-[13px] text-white/60 mt-0.5">아이디를 탭하면 복사됩니다 · 비밀번호는 모두 1234</span>
+          <span className="block display text-[17px] font-bold">데모 계정 {total}개</span>
+          <span className="block text-[13px] text-ink-3 mt-0.5">아이디를 탭하면 복사됩니다 · 비밀번호는 모두 1234</span>
         </span>
-        <ChevronDown size={20} className={`text-white/60 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={20} className={`text-ink-3 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
-        <div id="demo-accounts-panel" className="border-t border-white/10 divide-y divide-white/10 animate-fade-in">
+        <div id="demo-accounts-panel" className="border-t border-line divide-y divide-line animate-fade-in">
           {ACCOUNT_GROUPS.map(g => (
             <section key={g.key} className="px-4 sm:px-6 py-4">
               <header className="flex items-center gap-2 mb-2 px-1">
-                <span className="w-2 h-2 rounded-full" style={{ background: g.color, boxShadow: `0 0 10px ${g.color}` }} />
-                <h4 className="text-[13.5px] font-extrabold">{g.name}</h4>
-                <code className="ml-auto text-[11.5px] font-bold text-white/55 bg-white/10 rounded-md px-1.5 py-0.5">{g.path}</code>
+                <span className="w-2 h-2 rounded-full" style={{ background: g.color }} />
+                <h4 className="text-[13.5px] font-bold">{g.name}</h4>
+                <code className="ml-auto text-[11.5px] font-semibold text-ink-3 bg-surface-3 rounded-md px-1.5 py-0.5">{g.path}</code>
               </header>
               <table className="w-full table-fixed text-[13px] border-separate border-spacing-0">
                 <thead className="sr-only"><tr><th>아이디</th><th>비밀번호</th><th>비고</th><th>복사</th></tr></thead>
@@ -53,18 +53,18 @@ export default function DemoAccounts() {
                         <button
                           type="button"
                           onClick={() => void copyText(r.id, '아이디')}
-                          className="press w-full h-11 text-left font-mono font-bold text-white rounded-lg px-2 hover:bg-white/10 truncate"
+                          className="press w-full h-11 text-left font-mono font-bold text-ink rounded-lg px-2 hover:bg-surface-2 truncate"
                           title="아이디 복사"
                         >{r.id}</button>
                       </td>
-                      <td className="py-0.5 pr-2 w-[24%] sm:w-[18%] font-mono text-[12px] sm:text-[13px] text-white/60 break-words leading-snug">{r.pw}</td>
-                      <td className="py-0.5 text-white/60 text-[12px] sm:text-[13px] leading-snug">{r.note}</td>
+                      <td className="py-0.5 pr-2 w-[24%] sm:w-[18%] font-mono text-[12px] sm:text-[13px] text-ink-3 break-words leading-snug">{r.pw}</td>
+                      <td className="py-0.5 text-ink-3 text-[12px] sm:text-[13px] leading-snug">{r.note}</td>
                       <td className="py-0.5 w-11">
                         <button
                           type="button"
                           onClick={() => void copyText(r.id, '아이디')}
                           aria-label={`${r.id} 복사`}
-                          className="press w-11 h-11 rounded-lg flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10"
+                          className="press w-11 h-11 rounded-lg flex items-center justify-center text-ink-3 hover:text-ink hover:bg-surface-2"
                         ><Copy size={15} /></button>
                       </td>
                     </tr>

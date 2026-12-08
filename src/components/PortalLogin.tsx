@@ -13,12 +13,12 @@ interface Props {
   demoAccounts?: DemoAccount[];
 }
 
-/** 역할별 색. blobA/blobB 는 오로라 배경의 두 번째·세 번째 색 */
+/** 역할별 색 */
 const APP_LABELS = {
-  user:  { title: '학생 · 교직원 포털', heading: '학생·교직원', badge: '학생/교직원', color: '#1a56db', gradient: 'linear-gradient(135deg, #1a56db 0%, #003670 100%)', blobA: '#1a56db', blobB: '#6d28d9' },
-  mid:   { title: '중간관리자 포털',     heading: '중간관리자', badge: '학과 담당자',   color: '#7c3aed', gradient: 'linear-gradient(135deg, #8b5cf6 0%, #4c1d95 100%)', blobA: '#7c3aed', blobB: '#2563eb'  },
-  admin: { title: '관리자 포털',        heading: '관리자',     badge: '관리자 전용',  color: '#0f9d58', gradient: 'linear-gradient(135deg, #16a34a 0%, #065f46 100%)', blobA: '#0f9d58', blobB: '#0ea5e9' },
-  dev:   { title: '시스템 콘솔',        heading: '시스템 콘솔', badge: '개발자',       color: '#0f172a', gradient: 'linear-gradient(135deg, #475569 0%, #0f172a 100%)', blobA: '#475569', blobB: '#1e293b'  },
+  user:  { title: '학생 · 교직원 포털', heading: '학생·교직원', badge: '학생/교직원', color: '#1a56db' },
+  mid:   { title: '중간관리자 포털',     heading: '중간관리자', badge: '학과 담당자',   color: '#7c3aed' },
+  admin: { title: '관리자 포털',        heading: '관리자',     badge: '관리자 전용',  color: '#0f9d58' },
+  dev:   { title: '시스템 콘솔',        heading: '시스템 콘솔', badge: '개발자',       color: '#0f172a' },
 };
 
 const SAVE_ID_KEY = (appType: string) => `portal_saved_id_${appType}`;
@@ -114,48 +114,40 @@ export default function PortalLogin({ appType, onLogin, onLogoTap, forgotPasswor
   };
 
   return (
-    <div
-      className="aurora min-h-screen min-h-[100dvh] flex flex-col overflow-hidden"
-      style={{ ['--aurora-a' as string]: label.color, ['--aurora-b' as string]: label.blobB, ['--aurora-c' as string]: '#06b6d4' }}
-    >
-      {/* 배경 장식: 모핑 블롭 */}
-      <div aria-hidden className="absolute inset-0 pointer-events-none overflow-hidden -z-10">
-        <div className="blob absolute -top-28 -right-24 w-[380px] h-[380px] opacity-50 blur-3xl" style={{ background: `linear-gradient(135deg, ${label.color}, #06b6d4)` }} />
-        <div className="blob absolute top-[46%] -left-32 w-[340px] h-[340px] opacity-40 blur-3xl" style={{ background: `linear-gradient(135deg, ${label.blobB}, ${label.color})`, animationDelay: '-5s' }} />
-      </div>
+    <div className="min-h-screen min-h-[100dvh] flex flex-col bg-surface-2">
 
       {/* 상단 바 */}
       <div className="relative flex items-center justify-between px-5 h-14" style={{ marginTop: 'var(--safe-top)' }}>
         <div className="flex items-center gap-2.5">
-          <img src="/logo-light.jpg" alt="수원대학교 로고" width={30} height={30} className="w-[30px] h-[30px] rounded-full object-cover ring-2 ring-white/30" />
-          <div className="text-[13.5px] font-extrabold text-white">수원대학교</div>
+          <img src="/logo-light.jpg" alt="수원대학교 로고" width={30} height={30} className="w-[30px] h-[30px] rounded-full object-cover" />
+          <div className="text-[13.5px] font-bold text-ink">수원대학교</div>
         </div>
-        <span className="text-[11.5px] font-extrabold px-3 h-7 inline-flex items-center rounded-full glass-ink text-white">
+        <span className="text-[11.5px] font-bold px-3 h-7 inline-flex items-center rounded-full bg-white border border-line text-ink-2">
           {label.badge}
         </span>
       </div>
 
-      {/* 큰 제목 (카드 밖, 흰 글자) */}
+      {/* 큰 제목 (카드 밖) */}
       <div className="relative px-6 pt-8 pb-6 max-w-md w-full mx-auto animate-fade-up">
-        <p className="text-[12.5px] font-bold text-white/60">교내 시설관리 서비스</p>
-        <h1 className="mt-2 display-xl text-[40px] text-white">{label.heading}<br /><span className="aurora-text">{appType === 'dev' ? '콘솔 로그인' : '포털 로그인'}</span></h1>
+        <p className="text-[13px] font-semibold text-ink-3">교내 시설관리 서비스</p>
+        <h1 className="mt-2 display-xl text-[34px] text-ink">{label.heading}<br /><span style={{ color: label.color }}>{appType === 'dev' ? '콘솔 로그인' : '포털 로그인'}</span></h1>
       </div>
 
       {/* 카드 */}
       <div className="relative flex-1 flex flex-col justify-start px-4 pb-6">
-        <div className="bg-white/[.96] backdrop-blur-2xl rounded-[32px] shadow-float ring-1 ring-white/60 overflow-hidden max-w-md w-full mx-auto animate-pop text-ink">
+        <div className="bg-white rounded-[24px] border border-line overflow-hidden max-w-md w-full mx-auto animate-pop text-ink">
           <div className="px-6 pt-6 flex items-center gap-3">
             <button
               type="button"
               onClick={onLogoTap}
               aria-label="수원대학교 로고"
               tabIndex={onLogoTap ? 0 : -1}
-              className={`relative rounded-leaf shrink-0 ${onLogoTap ? 'press' : 'cursor-default'}`}
+              className={`relative rounded-2xl shrink-0 ${onLogoTap ? 'press' : 'cursor-default'}`}
             >
-              <img src="/logo-dark.jpg" alt="" width={48} height={48} className="relative w-12 h-12 rounded-leaf object-cover shadow-card" />
+              <img src="/logo-dark.jpg" alt="" width={48} height={48} className="relative w-12 h-12 rounded-2xl object-cover border border-line" />
             </button>
             <div className="min-w-0">
-              <p className="text-[15px] font-extrabold text-ink">{label.title}</p>
+              <p className="text-[15px] font-bold text-ink">{label.title}</p>
               <p className="text-[12.5px] text-ink-3 font-semibold mt-0.5">학번 또는 아이디로 로그인하세요</p>
             </div>
           </div>
@@ -197,7 +189,7 @@ export default function PortalLogin({ appType, onLogin, onLogoTap, forgotPasswor
                   onClick={() => setShowPw(v => !v)}
                   aria-label={showPw ? '비밀번호 숨기기' : '비밀번호 보기'}
                   aria-pressed={showPw}
-                  className="press absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full flex items-center justify-center text-ink-4 hover:text-ink-2 hover:bg-white"
+                  className="press absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full flex items-center justify-center text-ink-4 hover:text-ink-2 hover:bg-surface-2"
                 >
                   {showPw ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -228,7 +220,7 @@ export default function PortalLogin({ appType, onLogin, onLogoTap, forgotPasswor
                 type="button"
                 onClick={() => setShowDemo(v => !v)}
                 aria-expanded={showDemo}
-                className="press w-full h-11 flex items-center justify-between rounded-full px-4 text-[13px] font-bold text-ink-3 hover:bg-white"
+                className="press w-full h-11 flex items-center justify-between rounded-full px-4 text-[13px] font-bold text-ink-3 hover:bg-surface-2"
               >
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full" style={{ background: label.color }} />
@@ -243,7 +235,7 @@ export default function PortalLogin({ appType, onLogin, onLogoTap, forgotPasswor
                       key={a.id}
                       type="button"
                       onClick={() => fillDemo(a)}
-                      className="press text-left px-3.5 py-2.5 min-h-[44px] rounded-2xl bg-white shadow-card border border-line/60 hover:-translate-y-0.5 hover:shadow-float transition"
+                      className="press text-left px-3.5 py-2.5 min-h-[44px] rounded-xl bg-surface-2 border border-line hover:bg-surface-3 transition"
                     >
                       <div className="text-[12.5px] font-extrabold text-ink truncate">
                         {a.id} <span className="text-ink-4 font-semibold">/ {a.pw}</span>
@@ -274,7 +266,7 @@ export default function PortalLogin({ appType, onLogin, onLogoTap, forgotPasswor
       </div>
 
       <div className="relative pb-6 text-center safe-bottom">
-        <p className="text-[11.5px] font-semibold text-white/45">© 2026 University of Suwon · 교내 시설관리 서비스</p>
+        <p className="text-[12px] font-medium text-ink-3">© 2026 University of Suwon · 교내 시설관리 서비스</p>
       </div>
     </div>
   );

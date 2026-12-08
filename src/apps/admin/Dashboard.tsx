@@ -149,7 +149,7 @@ export default function Dashboard({
 
       {kpi.urgent > 0 && (
         <Section className="pt-6">
-          <button onClick={() => onKpi('urgent')} className="press w-full rounded-xl2 p-4 flex items-center gap-3 text-left text-white shadow-float animate-fade-up" style={{ background: 'linear-gradient(135deg,#dc2626,#9f1239)' }}>
+          <button onClick={() => onKpi('urgent')} className="press w-full rounded-xl2 p-4 flex items-center gap-3 text-left text-white shadow-float animate-fade-up" style={{ background: '#dc2626' }}>
             <span className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center shrink-0"><Flame size={20} /></span>
             <span className="flex-1">
               <span className="block text-[14.5px] font-extrabold">긴급 신고 {kpi.urgent}건이 처리 대기 중</span>

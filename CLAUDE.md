@@ -65,15 +65,14 @@ supabase/ schema.sql · functions/ai-proxy/index.ts (Gemini 프록시 Edge Funct
 사용자 신고(midStatus `검토중`; 일반관리팀은 자동 `1차승인`) → 중간관리자 1차승인/반려(반려 시 status `보류`) → 관리자 접수됨→처리중→완료(+보류).
 부서: env(A~F 구역, 환경관리팀) / elec / fire / general. 관리자 범위 계산은 `admin/accounts.ts`의 `scopeReports`.
 
-## 디자인 토큰 (tailwind.config.js / index.css) — 2026-12-08 "Expressive Aurora" 리디자인
-리서치 근거: 다크 모드가 기본값(Figma·ABP.IO 2026 트렌드), 굵고 큰 타이포(Figma·Usersnap), 고채도 그라데이션·"도파민 컬러"(Wix), iOS 26 Liquid Glass(콘텐츠 위에 떠 있는 반투명 기능 층, 가독성 우선), Material 3 Expressive(모양 모핑·비대칭 모서리·가변 폰트·스프링 모션).
-역할 색: user `#1a56db` · mid `#7c3aed` · admin `#0f9d58` · dev `#0f172a` · AI 그라데이션(`.ai-gradient`/`.ai-mesh`) · 브랜드 navy `#003670`. 폰트 Pretendard(가변). 모바일 390px `.app-container`(연한 브랜드 메시, 데스크톱 36px 라운드 프레임), 넓은 화면 `.app-container.wide` 1100px. 터치 타깃 44px 이상, `alert/confirm` 금지(Sheet + toast).
-- 다크 오로라 캔버스: `.aurora`(네이비 `--canvas-dark` 위에 `--aurora-a/b/c` 세 색 radial 메시 + 격자, 인라인 style로 역할 색 주입) — 랜딩 전체(`body.dark-canvas` 토글), 로그인 배경, 사용자 홈 히어로(`rounded-b-[40px]`, CTA가 `-mt-12`로 걸쳐 뜸), 관리자 헤더. 중간관리자 히어로는 바이올렛 그라데이션 유지.
-- 다크 위 표면: `.glass-ink`(흰 6% + 블러 + 1px 흰 보더) 카드/칩/내비, `.glass-dock` 하단 독(`BottomNav`는 항상 다크 Liquid Glass, 활성 탭은 역할 색으로 꽉 찬 알약 + 흰 아이콘). 밝은 화면의 고정 요소는 `.glass`.
-- 타이포: 히어로/인사말은 `.display-xl`(weight 800, 자간 -0.045em, 랜딩 h1 46→84px, 홈 인사 36px, 로그인 제목 40px), 섹션 제목 `.display`. 강조어는 `.aurora-text`(시안→바이올렛→핑크) 또는 `.ai-text`.
-- 모양: 큰 모서리(`rounded-xl2` 24 / `xl3` 32 / `xl4` 40, 카드 `rounded-[32px]`), Material 3 Expressive 식 비대칭 `.rounded-leaf`(28/28/28/10)·`.rounded-leaf-r`(홈 빠른실행 타일은 짝홀 번갈아), 장식 `.blob`(모핑 keyframes `morph`는 index.css에 직접 정의 — 블롭에는 항상 `blur-*`를 함께 줘야 소프트웨어 렌더러에서 사각형으로 안 보임).
-- 모션: `.press`(스프링 scale .96), `fade-up`·`pop`·`float`·`drift`·`scan`·`pulse-ring`, `.aurora`는 18s 왕복 흐름. 버튼은 전부 pill + `.sheen`; 다크 배경 전용 variant `light`(흰 바탕)·`glass`. 입력은 채움형(`bg-surface-3` → 포커스 시 흰 배경 + `shadow-ring`).
-- 규약: 독이 떠 있으므로 스크롤 영역은 `pb-28` 이상. 페이지 루트에 `bg-surface`를 깔지 말고 메시 캔버스 노출. Tailwind 불투명도는 기본 스케일(5 단위)만 — `bg-white/92` 같은 값은 생성되지 않음(필요하면 `bg-white/[.96]`). 다크 모드 토글은 미지원(랜딩·로그인·히어로만 다크). 앱 안에 팀명 문자열 금지(푸터는 "University of Suwon"만), 영어 라벨 최소화(로그인 배지도 한글).
+## 디자인 토큰 (tailwind.config.js / index.css) — 2026-12-08 "Plain Campus" (AI 티 제거 패스)
+근거: 사용자가 가져온 아무튼PM "AI 티 없애기" 체크리스트(이모지 아이콘 금지 · 한글 페이지에 영어 대문자 소제목 금지 · 사진 대신 장식 그라데이션/블롭 금지 · 크림+테라코타 기본값 금지 · 똑같은 회색 그림자 카드 3개 나열/카드 속 카드 금지 · 작은 글씨 대비 4.5:1 · 제목 레벨 순서 · 지어낸 숫자/후기 금지). 서드파티 스킬(frontend-design 등)은 설치하지 않고 규칙만 직접 적용.
+- 색: 랜딩은 흰 배경(`body.landing-canvas`), 강조는 네이비 `#003670` 단색 + 학교 노랑 형광펜 `.hl`(h1 키워드 한 곳만). 역할 색 user `#1a56db` · mid `#7c3aed`(히어로 `#6d28d9`) · admin `#0f9d58` · dev `#0f172a`는 헤더 단색과 작은 점/텍스트로만. AI 색은 `--ai-from #5b21b6` 단색(`.ai-gradient/.ai-mesh/.ai-text`는 이름만 남고 단색). 텍스트 `ink-3 #5b6b80`(5.6:1) · `ink-4 #6f7d91`(4.6:1) — 작은 글씨 대비 보장.
+- 면: 그림자 대신 1px `border-line`(`#e4e7ec`, strong `#cfd4dc`). `.card`는 흰 바탕 + 보더, `shadow-card`는 거의 없음. 글라스·블러·블롭·메시·grain·`.aurora-text` 전부 삭제. 레거시 클래스는 호환용으로만 유지하되 단색: `.aurora`(=`--aurora-a` 단색 헤더, 인라인 변수로 역할 색 주입) · `.sheen`(no-op) · `.rounded-leaf/-r`(18px) · `.glass`(흰 96%) · `.glass-dark`(`#0f172a`) · `.glass-dock`(흰 + 1px 라인).
+- 타이포: `.display-xl` weight 700, 자간 -0.03em(랜딩 h1 40→72px, 홈 인사 32px, 로그인 34px), `.display` 섹션 제목. 영어 대문자 eyebrow/알약 라벨 금지 — 섹션은 한글 제목 + 한 줄 설명만.
+- 레이아웃: `.app-container` 폰(<768px)은 전체 폭, 데스크톱은 `#e6e9ee` 캔버스 위 412px 프레임(36px 라운드, 1px 링). 랜딩 기능 목록은 카드가 아니라 보더로 나눈 행(`grid md:grid-cols-[240px_1fr] lg:…_300px]` + 사진), 역할은 점·제목·설명·`>` 한 줄 행, 워크플로는 `border-t-2` 역할 색 3열. 사진 스트립은 폰에서 가로 스크롤(`scroll-pl-4`로 첫 장 여백 유지).
+- 모션: `.press`(scale .96)와 `fade-up`·`pop`·`float`·`scan`·`pulse-ring`만. `drift/aurora/morph` 제거.
+- 콘텐츠 규칙: 숫자는 데이터에서만(`BUILDINGS/ZONES/DEPARTMENTS.length`), "10초"류 추정 수치·후기·별점 금지. 이모지 아이콘 금지(lucide만). 실제 캠퍼스 사진은 `public/photos/*.webp`(2025-11 촬영, 1000px, EXIF 제거) + 캡션은 사진에 보이는 것만. 버튼은 전부 pill, 입력은 채움형(`bg-surface-3` → 포커스 흰 배경 + `shadow-ring`). 터치 44px 이상, `alert/confirm` 금지(Sheet + toast). 독이 떠 있으므로 스크롤 영역 `pb-28` 이상. Tailwind 불투명도는 기본 스케일만(`bg-white/[.96]`). 다크 모드 미지원. 앱 안에 팀명 문자열 금지(푸터 "University of Suwon"), 영어 라벨 최소화.
 
 ## 데모 계정 (코드 기준, 2026-11-07 확인)
 | 앱 | 아이디 | 비밀번호 |

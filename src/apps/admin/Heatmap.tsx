@@ -201,7 +201,7 @@ export default function Heatmap({
               </div>
             )}
 
-            <div className="mt-4 rounded-xl2 border border-ai-from/15 p-3.5" style={{ background: 'linear-gradient(180deg, #faf8ff 0%, #ffffff 80%)' }}>
+            <div className="mt-4 rounded-xl2 border border-ai-from/15 p-3.5" style={{ background: '#faf8ff' }}>
               <div className="flex items-center gap-2">
                 <span className="w-8 h-8 rounded-lg ai-gradient text-white flex items-center justify-center shrink-0"><ClipboardList size={15} /></span>
                 <div className="min-w-0 flex-1">

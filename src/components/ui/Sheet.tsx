@@ -27,7 +27,7 @@ export default function Sheet({ open, onClose, title, children, footer, dismissi
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true">
       <div className="absolute inset-0 bg-ink/35 backdrop-blur-[3px] animate-fade-in" onClick={dismissible ? onClose : undefined} />
-      <div className="relative w-full max-w-[390px] bg-white rounded-t-[32px] shadow-float animate-slide-up max-h-[88dvh] flex flex-col">
+      <div className="relative w-full max-w-[412px] bg-white rounded-t-[32px] shadow-float animate-slide-up max-h-[88dvh] flex flex-col">
         <div className="pt-3 pb-1 flex justify-center"><span className="w-10 h-1.5 rounded-full bg-line-strong/80" /></div>
         {(title || dismissible) && (
           <div className="flex items-center justify-between px-5 pb-2 pt-1">

@@ -171,7 +171,7 @@ export default function AiReportFlow({ userName, qr, initialBuildingId, onCancel
           <div className="relative w-full max-w-[320px] aspect-[4/3] rounded-xl3 overflow-hidden shadow-float ring-1 ring-white/15">
             <img src={photo} alt="분석 중인 사진" className="w-full h-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/40" />
-            <div className="absolute left-0 right-0 h-[3px] animate-scan" style={{ background: 'linear-gradient(90deg, transparent, #a78bfa, #60a5fa, transparent)', boxShadow: '0 0 18px 4px rgba(124,58,237,.55)' }} />
+            <div className="absolute left-0 right-0 h-[3px] animate-scan" style={{ background: '#7c3aed', boxShadow: '0 0 18px 4px rgba(124,58,237,.55)' }} />
             <span className="absolute left-3 top-3"><AiBadge label={aiAvailable() ? 'Gemini 분석' : '규칙 기반 추정'} size="sm" /></span>
           </div>
           <div className="mt-8 flex items-center gap-2 text-white">
