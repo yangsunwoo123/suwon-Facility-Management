@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>수원대학교 교내 시설관리 앱 기능 설명서</title>
+<link rel="stylesheet" href="assets/fonts/Hahmlet.css">
+<style>
+@font-face { font-family: 'Pretendard'; src: url('assets/fonts/Pretendard-Regular.woff2') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'Pretendard'; src: url('assets/fonts/Pretendard-Medium.woff2') format('woff2'); font-weight: 500; }
+@font-face { font-family: 'Pretendard'; src: url('assets/fonts/Pretendard-SemiBold.woff2') format('woff2'); font-weight: 600; }
+@font-face { font-family: 'Pretendard'; src: url('assets/fonts/Pretendard-Bold.woff2') format('woff2'); font-weight: 700; }
+:root { --navy:#003670; --navy2:#1d4f8f; --ink:#1c1f26; --ink2:#4a5568; --mute:#6b7a90; --line:#d9e0ea; --bg2:#f3f5f8; --ok:#0f9d58; --warn:#d97706; --bad:#dc2626; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #888; }
+body { font-family: 'Pretendard', 'Malgun Gothic', sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.55; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@page { size: A4 portrait; margin: 0; }
+.page { width: 210mm; height: 297mm; background: #fff; margin: 0 auto 8mm; padding: 16mm 16mm 14mm; position: relative; overflow: hidden; page-break-after: always; break-after: page; display: flex; flex-direction: column; }
+.page:last-child { page-break-after: auto; break-after: auto; }
+@media print { html, body { background: #fff; } .page { margin: 0; box-shadow: none; } }
+.hdr { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5px solid var(--navy); padding-bottom: 4px; margin-bottom: 9mm; font-size: 8.5pt; color: var(--mute); }
+.hdr b { color: var(--navy); font-weight: 600; }
+.ftr { position: absolute; left: 16mm; right: 16mm; bottom: 8mm; display: flex; justify-content: space-between; font-size: 8pt; color: var(--mute); border-top: 1px solid var(--line); padding-top: 4px; }
+.ftr .pn { font-variant-numeric: tabular-nums; }
+h1 { font-family: 'Hahmlet', serif; font-weight: 600; font-size: 22pt; color: var(--navy); margin: 0 0 3mm; line-height: 1.25; letter-spacing: -0.01em; }
+h1 .num { display: inline-block; min-width: 11mm; height: 11mm; padding: 0 2mm; border-radius: 3mm; background: var(--navy); color: #fff; font-family: 'Pretendard'; font-weight: 700; font-size: 13pt; text-align: center; line-height: 11mm; margin-right: 3mm; vertical-align: 3px; }
+h2 { font-family: 'Pretendard'; font-weight: 700; font-size: 12.5pt; color: var(--navy); margin: 6mm 0 2.5mm; padding-left: 3mm; border-left: 3px solid var(--navy); line-height: 1.3; }
+h2:first-of-type { margin-top: 0; }
+h3 { font-size: 10.5pt; font-weight: 700; color: var(--ink); margin: 3.5mm 0 1.5mm; }
+p { margin: 0 0 2.5mm; color: var(--ink2); }
+p.lead { font-size: 11pt; color: var(--ink); }
+ul { margin: 0 0 2.5mm; padding-left: 4.5mm; color: var(--ink2); }
+li { margin-bottom: 1mm; }
+table { width: 100%; border-collapse: collapse; font-size: 9pt; margin: 0 0 3.5mm; }
+th, td { border: 1px solid var(--line); padding: 1.7mm 2.2mm; text-align: left; vertical-align: top; line-height: 1.45; }
+th { background: var(--navy); color: #fff; font-weight: 600; border-color: var(--navy); }
+td.k { background: var(--bg2); font-weight: 600; color: var(--ink); white-space: nowrap; }
+tr:nth-child(even) td:not(.k) { background: #fafbfd; }
+code { font-family: 'Consolas', 'D2Coding', monospace; font-size: 8.5pt; background: var(--bg2); border-radius: 2px; padding: 0 2px; color: #1a365d; }
+.cap { font-size: 8pt; color: var(--mute); margin-top: 1.5mm; text-align: center; }
+.row { display: flex; gap: 5mm; align-items: flex-start; }
+.col { flex: 1; min-width: 0; }
+.photo { border: 1px solid var(--line); border-radius: 2.5mm; overflow: hidden; background: #fff; }
+.photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.phone { width: 100%; aspect-ratio: 390/844; border: 2.5px solid #1c1f26; border-radius: 6mm; overflow: hidden; background: #000; }
+.phone img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.phone.crop { aspect-ratio: 390/560; }
+.fig { margin: 0 0 3.5mm; }
+.flow { display: flex; align-items: stretch; gap: 0; margin: 2mm 0 3.5mm; }
+.step { flex: 1; background: #fff; border: 1.5px solid var(--navy); border-radius: 2.5mm; padding: 2.2mm 2.5mm; min-width: 0; }
+.step.navy { background: var(--navy); color: #fff; border-color: var(--navy); }
+.step .t { font-weight: 700; font-size: 9.5pt; line-height: 1.3; }
+.step .d { font-size: 8.3pt; color: var(--ink2); margin-top: 1mm; line-height: 1.4; }
+.step.navy .d { color: #d9e0ea; }
+.step.navy code { background: rgba(255,255,255,.15); color: #fff; }
+.arr { flex: 0 0 5.5mm; display: flex; align-items: center; justify-content: center; color: var(--navy); font-size: 12pt; font-weight: 700; }
+.flow.v { flex-direction: column; }
+.flow.v .arr { flex-basis: 4mm; transform: rotate(90deg); }
+.badge { display: inline-block; font-size: 8pt; font-weight: 600; padding: 0.3mm 2mm; border-radius: 3mm; border: 1px solid; margin-right: 1mm; white-space: nowrap; }
+.b-navy { color: var(--navy); border-color: var(--navy); background: #eaf1fb; }
+.b-ok { color: var(--ok); border-color: var(--ok); background: #e9f7ef; }
+.b-warn { color: var(--warn); border-color: var(--warn); background: #fdf3e3; }
+.b-bad { color: var(--bad); border-color: var(--bad); background: #fdeaea; }
+.b-gray { color: var(--mute); border-color: var(--mute); background: var(--bg2); }
+.callout { background: var(--bg2); border-left: 3px solid var(--navy); border-radius: 0 2mm 2mm 0; padding: 2.5mm 3.5mm; margin: 0 0 3.5mm; font-size: 9.3pt; color: var(--ink2); }
+.callout b { color: var(--navy); }
+.spacer { flex: 1; }
+.cover { padding: 0; background: #fff; }
+.cover .band { background: var(--navy); color: #fff; padding: 26mm 18mm 18mm; height: 128mm; position: relative; }
+.cover .band .k { font-size: 10.5pt; letter-spacing: 0.08em; opacity: .85; margin-bottom: 8mm; }
+.cover .band h1 { color: #fff; font-size: 30pt; font-weight: 600; margin: 0 0 5mm; }
+.cover .band .sub { font-size: 12.5pt; opacity: .9; line-height: 1.5; }
+.cover .body { padding: 14mm 18mm 0; display: flex; gap: 10mm; }
+.cover .meta { flex: 1; font-size: 10pt; }
+.cover .meta table { font-size: 9.5pt; }
+.cover .meta td { border-left: 0; border-right: 0; }
+.cover .meta td.k { background: transparent; color: var(--mute); font-weight: 500; width: 28mm; }
+.cover .shot { width: 58mm; margin-top: -40mm; position: relative; z-index: 2; }
+.cover .shot .phone { border-width: 3px; }
+.cover .team { position: absolute; left: 18mm; bottom: 14mm; font-size: 11pt; color: var(--navy); font-weight: 600; }
+.toc { padding: 0; }
+.toc li { list-style: none; display: flex; justify-content: space-between; border-bottom: 1px dotted var(--line); padding: 1.6mm 0; margin: 0; color: var(--ink); }
+.toc li span:last-child { color: var(--mute); font-variant-numeric: tabular-nums; }
+.toc li.sub { padding-left: 6mm; color: var(--ink2); font-size: 9.5pt; }
+.mini { font-size: 8.5pt; }
+table.mini th, table.mini td { padding: 1.2mm 2mm; }
+</style>
+</head>
+<body>
+
+<!-- ============ 표지 ============ -->
+<section class="page cover">
+  <div class="band">
+    <div class="k">수원대학교 교내 시설관리 앱 · 기능 설명서</div>
+    <h1>사진 한 장으로 끝나는<br>캠퍼스 시설 신고와 체육시설 대관</h1>
+    <div class="sub">학생 · 중간관리자 · 관리자 · 대관팀 네 역할의 기능과 데이터 흐름을<br>화면 캡처와 도표로 정리한 문서입니다.</div>
+  </div>
+  <div class="body">
+    <div class="meta">
+      <table>
+        <tr><td class="k">문서 종류</td><td>기능 설명서 (발표자료와 별도)</td></tr>
+        <tr><td class="k">대상 시스템</td><td>수원대학교 교내 시설관리 웹앱 (PWA)</td></tr>
+        <tr><td class="k">기술 스택</td><td>React 19 · Vite · TypeScript · Tailwind CSS · Gemini API · Cloudflare Pages · Supabase(선택)</td></tr>
+        <tr><td class="k">작성</td><td>팀 어쩌구</td></tr>
+        <tr><td class="k">작성일</td><td>2026년 12월</td></tr>
+      </table>
+      <p class="mini" style="margin-top:4mm">이 문서의 화면은 데모 데이터로 실행한 실제 앱을 캡처한 것입니다. 도해 이미지(흐름도, 반납 점검 비교)는 Gemini 이미지 모델로 생성했습니다. 풋살장 기준 사진은 직접 촬영분으로 교체 예정입니다.</p>
+    </div>
+    <div class="shot"><div class="phone"><img src="assets/img/s-user-home.png" alt="사용자 앱 홈 화면"></div></div>
+  </div>
+  <div class="team">팀 어쩌구</div>
+</section>
+
+<!-- ============ 목차 ============ -->
+<section class="page">
+  <div class="hdr"><span><b>수원대학교 교내 시설관리 앱</b> 기능 설명서</span><span>목차</span></div>
+  <h1>목차</h1>
+  <ul class="toc">
+    <li><span>0. 시스템 개요 — 역할, 처리 흐름, 구성</span><span>3</span></li>
+    <li><span>1. 사용자(학생) 앱</span><span>4</span></li>
+    <li class="sub"><span>1-1. AI 사진 신고</span><span>5</span></li>
+    <li class="sub"><span>1-2. 위치 입력: QR 스티커 · GPS 추천 · 중복 신고 감지</span><span>6</span></li>
+    <li class="sub"><span>1-3. 내 신고 추적 · 알림 · 지도 · 공지</span><span>7</span></li>
+    <li><span>2. 중간관리자 앱 — 1차 검토</span><span>8</span></li>
+    <li><span>3. 관리자 앱</span><span>9</span></li>
+    <li class="sub"><span>3-1. 위험도 히트맵</span><span>10</span></li>
+    <li class="sub"><span>3-2. AI 주간 예방정비 리포트 · AI 공문 초안</span><span>11</span></li>
+    <li class="sub"><span>3-3. QR 스티커 생성</span><span>12</span></li>
+    <li><span>4. 체육시설 대관</span><span>13</span></li>
+    <li class="sub"><span>4-1. 반납 사진 AI 점검 · 제재</span><span>14</span></li>
+    <li><span>5. 시스템 콘솔</span><span>15</span></li>
+    <li><span>6. 보안 · 데이터 저장 · 환경 변수</span><span>16</span></li>
+    <li><span>7. 데이터 모델 요약</span><span>17</span></li>
+    <li><span>부록. 라우트 · 데모 계정 · 기존 절차와의 비교</span><span>18</span></li>
+  </ul>
+  <h2 style="margin-top:8mm">문서 읽는 법</h2>
+  <ul>
+    <li>각 기능은 <b>무엇을 하는가 → 어떻게 동작하는가(도표) → 화면</b> 순서로 설명합니다.</li>
+    <li>표의 수치·규칙은 모두 앱 소스 코드에 정의된 값입니다. 측정 전 지표는 적지 않았습니다.</li>
+    <li>AI가 쓰는 결과는 모두 <b>"초안"</b>이며 사람이 검토·수정한 뒤 확정됩니다. AI 미연결 상태에서도 모든 기능은 규칙 기반 대체 동작으로 계속 쓸 수 있습니다.</li>
+  </ul>
+  <div class="ftr"><span>팀 어쩌구</span><span class="pn">2</span></div>
+</section>
+
+<!-- ============ 0. 개요 ============ -->
+<section class="page">
+  <div class="hdr"><span><b>수원대학교 교내 시설관리 앱</b> 기능 설명서</span><span>0. 시스템 개요</span></div>
+  <h1><span class="num">0</span>시스템 개요</h1>
+  <p class="lead">학생이 사진 한 장으로 신고하면 AI가 신고서를 쓰고, 담당 부서로 자동 분류되어 처리 상태가 학생에게 돌아옵니다. 체육시설 대관은 종이 신청서 대신 앱에서 예약·서명·반납까지 처리합니다.</p>
+
+  <h2>네 가지 역할과 처리 흐름</h2>
+  <div class="flow">
+    <div class="step navy"><div class="t">학생 · 교직원</div><div class="d">/user<br>사진 · QR · 직접 입력으로 신고<br>내 신고 상태 확인</div></div>
+    <div class="arr">→</div>
+    <div class="step"><div class="t">중간관리자</div><div class="d">/midadmin<br>구역별 교학조교 · 담당자<br>1차 검토(승인 · 반려)</div></div>
+    <div class="arr">→</div>
+    <div class="step"><div class="t">관리자 (4개 부서)</div><div class="d">/admin<br>환경관리팀(6구역) · 전기팀 · 소방팀 · 일반관리팀<br>접수 → 처리중 → 완료</div></div>
+    <div class="arr">→</div>
+    <div class="step navy"><div class="t">학생에게 알림</div><div class="d">상태가 바뀔 때마다<br>앱 알림 · 토스트로 전달</div></div>
+  </div>
+  <div class="flow" style="margin-top:-1mm">
+    <div class="step navy"><div class="t">학생 (대관)</div><div class="d">/user → 체육시설 대관<br>캘린더 예약 · 모바일 서명</div></div>
+    <div class="arr">→</div>
+    <div class="step"><div class="t">시설 대관팀</div><div class="d">/admin (rental 계정)<br>승인 · 반납 확인 · 제재</div></div>
+    <div class="arr">→</div>
+    <div class="step"><div class="t">반납 사진 AI 점검</div><div class="d">지정 위치 4곳 촬영 → 기준 사진과 비교<br>통과 시 자동 반납</div></div>
+    <div class="arr">→</div>
+    <div class="step navy"><div class="t">시스템 콘솔</div><div class="d">/dev<br>현황 · 데이터 · 공지 · 대관 운영</div></div>
+  </div>
+
+  <h2>시스템 구성</h2>
+  <table>
+    <tr><th style="width:30mm">구성 요소</th><th>내용</th></tr>
+    <tr><td class="k">프런트엔드</td><td>React 19 + Vite + TypeScript + Tailwind CSS. 설치형 PWA(vite-plugin-pwa)로 홈 화면에 추가해 앱처럼 사용</td></tr>
+    <tr><td class="k">AI</td><td>Gemini API. 사진 분석(멀티모달), 문서 OCR, 임베딩(중복 감지), 텍스트 초안. 기본 생성 모델 <code>gemini-2.5-flash</code>, 임베딩 <code>gemini-embedding-001</code></td></tr>
+    <tr><td class="k">AI 프록시</td><td>Cloudflare Pages Function <code>/api/ai-proxy</code>. 브라우저는 프록시만 호출하고, Gemini 키는 서버 Secret에만 존재</td></tr>
+    <tr><td class="k">데이터 저장</td><td>기본은 브라우저 localStorage(데모 시드 포함). Supabase URL을 넣으면 클라우드 동기화 + 실시간 반영(Realtime)</td></tr>
+    <tr><td class="k">배포</td><td>Cloudflare Pages. <code>main</code> 브랜치 push 시 자동 빌드(<code>npm run build</code>, 출력 <code>dist</code>)</td></tr>
+  </table>
+
+  <h2>기능 지도</h2>
+  <table>
+    <tr><th style="width:30mm">역할</th><th>핵심 기능</th><th style="width:52mm">AI가 돕는 부분</th></tr>
+    <tr><td class="k">학생</td><td>사진 신고 · QR 신고 · 직접 신고 · GPS 건물 추천 · 내 신고 추적 · 캠퍼스 지도 · 공지 · 체육시설 대관 · 반납</td><td>신고서 자동 작성, 중복 신고 감지, 종이 신청서 읽기, 반납 사진 셀프 점검</td></tr>
+    <tr><td class="k">중간관리자</td><td>구역 신고 1차 검토(승인·반려), 검토 의견</td><td>검토 의견 · 반려 사유 초안</td></tr>
+    <tr><td class="k">관리자</td><td>대시보드 · 신고 큐 · 상태 변경 · 댓글 · 히트맵 · 주간 리포트 · 공문 · QR 스티커 · 공지</td><td>주간 리포트 요약·권고, 공문 본문, 처리 메모 초안</td></tr>
+    <tr><td class="k">대관팀</td><td>대관 승인 · 반납 확인 · 제재 · 이용 정지 · 기준 사진 등록</td><td>반납 사진 점검, 제재 사유 초안</td></tr>
+    <tr><td class="k">시스템 콘솔</td><td>현황 · 데이터 내보내기/초기화 · 공지 · 대관 운영</td><td>—</td></tr>
+  </table>
+  <div class="ftr"><span>팀 어쩌구</span><span class="pn">3</span></div>
+</section>
+
+<!-- ============ 1. 사용자 앱 ============ -->
+<section class="page">
+  <div class="hdr"><span><b>수원대학교 교내 시설관리 앱</b> 기능 설명서</span><span>1. 사용자(학생) 앱</span></div>
+  <h1><span class="num">1</span>사용자(학생) 앱</h1>
+  <p class="lead">하단 탭 5개(홈 · 내 신고 · 사진 신고 · 지도 · 공지)로 구성됩니다. 신고 경로는 세 가지이며, 어느 경로로 들어와도 같은 신고서 양식으로 모아집니다.</p>
+  <h2>세 가지 신고 경로</h2>
+  <table>
+    <tr><th style="width:26mm">경로</th><th>동작</th><th style="width:44mm">신고서에 남는 값</th></tr>
+    <tr><td class="k">사진 신고 (AI)</td><td>카메라로 찍거나 사진을 올리면 Gemini가 제목 · 설명 · 분류 · 담당 부서 · 긴급도 · 위험 요소를 채움. 학생은 확인 후 위치만 고르고 제출</td><td><code>source: 'ai'</code><br><code>aiAnalysis</code> 저장</td></tr>
+    <tr><td class="k">QR 스티커</td><td>건물 · 층 · 위치가 인쇄된 QR을 스캔하면 <code>/user?b=건물&amp;f=층&amp;loc=위치</code>로 열리며 위치 필드가 미리 채워짐</td><td><code>source: 'qr'</code><br><code>floor</code>, <code>location</code></td></tr>
+    <tr><td class="k">직접 입력</td><td>분류 · 건물 · 상세 위치 · 설명을 직접 작성. 입력 중 같은 건물의 미해결 신고와 비교해 중복을 안내</td><td><code>source: 'manual'</code></td></tr>
+  </table>
+  <div class="row">
+    <div class="col" style="flex:1.5">
+      <h2>홈 화면</h2>
+      <ul>
+        <li>로그인한 이름으로 인사 후 <b>사진 신고</b> 큰 버튼, 최근 내 신고, 공지 요약을 보여줍니다.</li>
+        <li>체육시설 대관은 홈에서 바로 진입합니다(4장 참고).</li>
+        <li>신고 상태가 바뀌면 알림이 오고, 홈의 내 신고 카드에도 즉시 반영됩니다.</li>
+      </ul>
+      <h2>로그인</h2>
+      <p>학번(ID) · 비밀번호 로그인. 데모는 <code>user1</code>~<code>user5</code> / <code>1234</code>이며 자동 로그인 저장을 지원합니다. 로그인 ID가 신고자 · 대관 신청자 식별자로 쓰입니다.</p>
+      <div class="callout"><b>어느 경로로 와도 같은 신고서</b><br>세 경로 모두 같은 양식(제목 · 설명 · 분류 · 건물 · 위치 · 사진)으로 모이므로 중간관리자와 관리자 화면은 신고 경로에 상관없이 동일하게 처리합니다.</div>
+    </div>
+    <div class="col" style="flex:0 0 46mm">
+      <div class="phone crop"><img src="assets/img/s-user-home.png" alt="홈"></div>
+      <div class="cap">홈 · 사진 신고 진입과 내 신고 요약</div>
+    </div>
+    <div class="col" style="flex:0 0 46mm">
+      <div class="phone crop"><img src="assets/img/s-user-report.png" alt="사진 신고"></div>
+      <div class="cap">사진 신고 · AI가 채운 신고서 확인 화면</div>
+    </div>
+  </div>
+  <div class="ftr"><span>팀 어쩌구</span><span class="pn">4</span></div>
+</section>
+
+<!-- ============ 1-1 AI 사진 신고 ============ -->
+<section class="page">
+  <div class="hdr"><span><b>수원대학교 교내 시설관리 앱</b> 기능 설명서</span><span>1-1. AI 사진 신고</span></div>
+  <h1><span class="num">1-1</span>AI 사진 신고</h1>
+  <p class="lead">사진 한 장을 Gemini 멀티모달 모델에 보내 신고서 전체를 자동으로 채웁니다. 학생이 타이핑하는 것은 없고, 틀린 항목만 고치면 됩니다.</p>
+  <div class="fig photo" style="aspect-ratio:2587/1029"><img src="assets/img/gen/flow-core.jpg" alt="핵심 흐름 도해"></div>
+  <div class="cap" style="margin-bottom:3.5mm">사진 → AI 분석 → 부서 자동 분류 → 처리 상태 알림 (도해: Gemini 이미지 모델 생성)</div>
+
+  <div class="row">
+    <div class="col" style="flex:1.25">
+      <h2>AI 분석 결과 필드 (AiAnalysis)</h2>
+      <table>
+        <tr><th style="width:22mm">필드</th><th>의미</th></tr>
+        <tr><td class="k">title</td><td>신고 제목 (한 줄)</td></tr>
+        <tr><td class="k">description</td><td>관리자가 읽을 상황 설명</td></tr>
+        <tr><td class="k">category</td><td>시설파손 · 전기/전력 · 수도/위생 · 청결/미화 · 안전위험 · 기타</td></tr>
+        <tr><td class="k">department</td><td>env 환경관리팀 · elec 전기팀 · fire 소방팀 · general 일반관리팀</td></tr>
+        <tr><td class="k">priority</td><td>low · medium · high</td></tr>
+        <tr><td class="k">confidence</td><td>0~1. <b>0.6 미만이면 "확인 필요" 표시</b>. 시설 문제가 아닌 사진은 0.3 이하</td></tr>
+        <tr><td class="k">hazards</td><td>감지된 위험 요소 목록 (예: 노출 전선, 바닥 균열)</td></tr>
+        <tr><td class="k">model</td><td>사용한 모델 ID. 미연결이면 <code>offline-heuristic</code></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <h2>동작 규칙</h2>
+      <div class="flow v">
+        <div class="step"><div class="t">① 사진 압축 후 프록시로 전송</div><div class="d">브라우저 → <code>/api/ai-proxy</code> → Gemini. 키는 서버에만</div></div>
+        <div class="arr">→</div>
+        <div class="step"><div class="t">② JSON 스키마 강제 응답</div><div class="d">정해진 필드만 받아 파싱 실패를 막음</div></div>
+        <div class="arr">→</div>
+        <div class="step"><div class="t">③ 신뢰도 · 시설 여부 검사</div><div class="d">시설 문제가 아니면 <code>isFacilityIssue=false</code>로 제출을 막고 안내</div></div>
+        <div class="arr">→</div>
+        <div class="step navy"><div class="t">④ 학생 확인 후 제출</div><div class="d">위치 선택 → 중복 검사 → 접수. 분석 원본은 <code>aiAnalysis</code>에 보존</div></div>
+      </div>
+      <div class="callout"><b>AI 미연결 시</b> 사용자가 적은 메모의 키워드 규칙(classifyText)으로 분류를 추정하고 신뢰도를 낮게(0.35 이하) 돌려줍니다. 기능은 멈추지 않습니다.</div>
+    </div>
+  </div>
+  <div class="ftr"><span>팀 어쩌구</span><span class="pn">5</span></div>
+</section>
+
+<!-- ============ 1-2 위치 입력 ============ -->
+<section class="page">
+  <div class="hdr"><span><b>수원대학교 교내 시설관리 앱</b> 기능 설명서</span><span>1-2. 위치 입력 · 중복 감지</span></div>
+  <h1><span class="num">1-2</span>위치 입력: QR · GPS · 중복 신고 감지</h1>
+  <p class="lead">"어디인지"를 사람이 쓰지 않도록 세 장치를 둡니다. QR 스티커는 정확한 실내 위치를, GPS는 야외 · 건물 추천을, 중복 감지는 같은 문제의 신고 폭주를 막습니다.</p>
+  <div class="row">
+    <div class="col" style="flex:1.6">
+      <h2>QR 스티커 신고</h2>
+      <table>
+        <tr><th style="width:22mm">항목</th><th>내용</th></tr>
+        <tr><td class="k">QR 내용</td><td><code>https://사이트/user?b=건물ID&amp;f=층&amp;loc=상세위치</code> (층 · 위치는 선택)</td></tr>
+        <tr><td class="k">스캔 후</td><td>사용자 앱이 열리며 건물 · 층 · 위치가 채워진 신고 폼으로 바로 이동. 제출 후 주소창의 QR 파라미터는 지워져 새로고침해도 다시 채워지지 않음</td></tr>
+        <tr><td class="k">생성</td><td>관리자 앱 "QR 스티커"에서 단일 위치 또는 층별 일괄 생성 · A4 인쇄 (3-3 참고)</td></tr>
+      </table>
+      <h2>GPS 건물 추천</h2>
+      <table>
+        <tr><th style="width:22mm">항목</th><th>내용</th></tr>
+        <tr><td class="k">측위</td><td>브라우저 Geolocation. 위도 · 경도 · 오차 반경(m) · 시각을 <code>geo</code>에 기록</td></tr>
+        <tr><td class="k">추천</td><td>26개 건물 좌표와 거리를 계산해 <b>가까운 3개</b>를 거리와 함께 제안. 좌표가 근사치인 건물은 표시</td></tr>
+        <tr><td class="k">교내 판정</td><td>가장 가까운 건물에서 <b>250m 이내</b>면 교내로 판정. 대관 반납 사진에도 같은 판정을 기록</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="photo"><img src="assets/img/qr-eng1-lab.png" alt="QR 예시"></div>
+      <div class="cap">제1공학관 실습실 QR 예시</div>
+      <div class="photo" style="aspect-ratio:1920/1072;margin-top:3mm"><img src="assets/img/gen/ill-gps.jpg" alt="GPS 도해"></div>
+      <div class="cap">GPS 건물 추천 도해 (Gemini 생성)</div>
+    </div>
+  </div>
+
+  <h2>중복 신고 감지 · "저도 겪었어요"</h2>
+  <div class="row">
+    <div class="col" style="flex:1.6">
+      <table>
+        <tr><th style="width:26mm">단계</th><th>규칙</th></tr>
+        <tr><td class="k">비교 대상</td><td>같은 건물의 미해결 신고(완료 · 반려 · 이미 합쳐진 건 제외)</td></tr>
+        <tr><td class="k">① 어휘 유사도</td><td>제목 2-gram 자카드 유사도 × 0.9, 분류가 같으면 +0.15, 상세 위치가 서로 포함되면 +0.15</td></tr>
+        <tr><td class="k">② 의미 유사도</td><td>AI 연결 시 상위 8건에 대해 <code>gemini-embedding-001</code> 임베딩 코사인 유사도를 0.55~0.95 구간에서 0~1로 정규화, 분류 일치 +0.1. 임베딩은 캐시</td></tr>
+        <tr><td class="k">판정 기준</td><td>점수 <b>0.42 이상</b>이면 후보로 제시</td></tr>
+        <tr><td class="k">합치기</td><td>학생이 "저도 겪었어요"를 누르면 새 신고를 만들지 않고 원본의 <code>duplicateCount</code> +1, 새 건은 <code>duplicateOf</code>로 연결. 원본 위험도 점수에 +4 반영</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="callout" style="height:100%"><b>왜 두 단계인가</b><br>어휘 비교는 AI 없이도 즉시 동작하고, 의미 비교는 "형광등 깜빡임"과 "조명 고장"처럼 단어가 달라도 같은 문제를 잡아냅니다. 두 점수 중 높은 쪽을 쓰므로 AI가 꺼져도 결과 품질이 급락하지 않습니다.</div>
+    </div>
+  </div>
+  <div class="ftr"><span>팀 어쩌구</span><span class="pn">6</span></div>
+</section>
+
+<!-- ============ 1-3 내 신고 · 알림 ============ -->
+<section class="page">
+  <div class="hdr"><span><b>수원대학교 교내 시설관리 앱</b> 기능 설명서</span><span>1-3. 내 신고 · 알림 · 지도 · 공지</span></div>
+  <h1><span class="num">1-3</span>내 신고 추적 · 알림 · 지도 · 공지</h1>
+  <p class="lead">신고한 뒤 "어떻게 됐는지"가 학생에게 돌아오는 것이 기존 절차와 가장 다른 점입니다.</p>
+  <div class="row">
+    <div class="col" style="flex:1.7">
+      <h2>신고 상태</h2>
+      <table>
+        <tr><th style="width:26mm">처리 상태</th><th>의미</th><th style="width:34mm">바꾸는 사람</th></tr>
+        <tr><td class="k"><span class="badge b-navy">접수됨</span></td><td>신고가 들어와 담당 부서 큐에 올라간 상태</td><td>시스템(제출 시)</td></tr>
+        <tr><td class="k"><span class="badge b-warn">처리중</span></td><td>담당자가 확인하고 조치 중</td><td>관리자</td></tr>
+        <tr><td class="k"><span class="badge b-ok">완료</span></td><td>조치 끝. <code>resolvedAt</code> 기록 → 평균 처리시간 계산</td><td>관리자</td></tr>
+        <tr><td class="k"><span class="badge b-gray">보류</span></td><td>중간관리자 반려 또는 관리자 판단으로 대기</td><td>중간관리자 · 관리자</td></tr>
+      </table>
+      <table>
+        <tr><th style="width:26mm">1차 검토 상태</th><th>의미</th></tr>
+        <tr><td class="k"><span class="badge b-gray">검토중</span></td><td>중간관리자 확인 전</td></tr>
+        <tr><td class="k"><span class="badge b-ok">1차승인</span></td><td>실제 문제로 확인되어 관리자에게 넘어감</td></tr>
+        <tr><td class="k"><span class="badge b-bad">반려</span></td><td>사유와 함께 돌려보냄. 처리 상태는 보류로 바뀜</td></tr>
+      </table>
+      <h2>알림</h2>
+      <ul>
+        <li>브라우저 알림 권한이 있으면 <b>OS 알림</b>(설치형 PWA에서는 홈 화면 앱 알림)으로, 없으면 <b>앱 내 토스트</b>로 같은 내용을 보여줍니다.</li>
+        <li>상태 변경, 댓글, 1차 검토 결과, 대관 승인 · 반납 결과가 알림 대상입니다.</li>
+        <li>Supabase 연결 시 다른 기기에서 바뀐 내용도 Realtime 채널로 즉시 반영됩니다.</li>
+      </ul>
+      <h2>지도 · 공지</h2>
+      <ul>
+        <li><b>지도</b>: 캠퍼스 지도 위 26개 건물을 6개 구역 색으로 표시하고, 건물을 누르면 그곳의 신고를 봅니다.</li>
+        <li><b>공지</b>: 관리자 · 시스템 콘솔이 올린 공지를 최신순으로 봅니다.</li>
+      </ul>
+    </div>
+    <div class="col">
+      <div class="phone"><img src="assets/img/s-user-mine.png" alt="내 신고"></div>
+      <div class="cap">내 신고 · 상태와 1차 검토 결과를 한 화면에서</div>
+      <div class="photo" style="aspect-ratio:1200/900;margin-top:3mm"><img src="assets/img/campus-map.jpg" alt="캠퍼스 지도"></div>
+      <div class="cap">지도 탭에 쓰이는 캠퍼스 지도</div>
+    </div>
+  </div>
+  <div class="ftr"><span>팀 어쩌구</span><span class="pn">7</span></div>
+</section>
+
+<!-- ============ 2. 중간관리자 ============ -->
+<section class="page">
+  <div class="hdr"><span><b>수원대학교 교내 시설관리 앱</b> 기능 설명서</span><span>2. 중간관리자 앱</span></div>
+  <h1><span class="num">2</span>중간관리자 앱 — 1차 검토</h1>
+  <p class="lead">학과 교학조교 · 담당자가 자기 구역 신고를 먼저 확인해, 잘못된 신고가 관리 부서에 바로 쌓이지 않게 거릅니다. 기존 절차에서 "조교에게 말하고 조교가 다시 전달"하던 단계를 앱 안의 버튼 하나로 바꾼 것입니다.</p>
+  <div class="row">
+    <div class="col" style="flex:1.7">
+      <h2>1차 검토 흐름</h2>
+      <div class="flow">
+        <div class="step"><div class="t">신고 접수</div><div class="d">구역의 새 신고가 "검토중" 목록에 표시</div></div>
+        <div class="arr">→</div>
+        <div class="step navy"><div class="t">중간관리자 확인</div><div class="d">사진 · AI 분석 · 위치 확인<br>검토 의견 입력(AI 초안 가능)</div></div>
+        <div class="arr">→</div>
+        <div class="step" style="border-color:var(--ok)"><div class="t" style="color:var(--ok)">1차승인</div><div class="d">관리자 큐로 전달<br>학생에게 알림</div></div>
+      </div>
+      <div class="flow" style="margin-top:-1.5mm">
+        <div class="step" style="visibility:hidden"></div><div class="arr" style="visibility:hidden"></div><div class="step" style="visibility:hidden"></div>
+        <div class="arr">→</div>
+        <div class="step" style="border-color:var(--bad)"><div class="t" style="color:var(--bad)">반려</div><div class="d">사유 필수 · 처리 상태 "보류"<br>학생에게 사유 전달</div></div>
+      </div>
+      <h2>구역과 계정</h2>
+      <table>
+        <tr><th style="width:14mm">구역</th><th>건물</th><th style="width:38mm">중간관리자(데모)</th></tr>
+        <tr><td class="k">1구역</td><td>인문사회융합대학 · 미래혁신관 · 체육관</td><td>mid_1 인문사회융합대학 교학조교</td></tr>
+        <tr><td class="k">2구역</td><td>고운첨단과학기술연구원 · 혁신공과대학 · 제1공학관</td><td>mid_2 혁신공과대학 교학조교</td></tr>
+        <tr><td class="k">3구역</td><td>제2 · 3 · 4공학관 · ACE교육관 · 조형관 · 학생회관 · 디자인아트대학</td><td>mid_3 공학관 교학조교</td></tr>
+        <tr><td class="k">4구역</td><td>중앙도서관 · 지능형SW융합대학 · 사회관 · 라이프케어사이언스대학 · 벨칸토아트센터</td><td>mid_4 도서관·SW 교학조교</td></tr>
+        <tr><td class="k">5구역</td><td>야외음악당 · 음악테크놀로지대학 · 아마랜스홀 · 기숙사 · 경영공학대학</td><td>mid_5 음악·경영 교학조교</td></tr>
+        <tr><td class="k">6구역</td><td>대학본부 · 글로벌인재대학 · ROTC</td><td>mid_6 대학본부 담당자</td></tr>
+      </table>
+      <h2>화면 구성</h2>
+      <ul>
+        <li>탭 세 개: <b>검토중 · 1차승인 · 반려</b>. 자기 구역 신고만 보입니다.</li>
+        <li>상세에서 사진, AI 분석(분류 · 긴급도 · 신뢰도 · 위험 요소), 신고자, 위치를 확인합니다.</li>
+        <li>검토 의견과 반려 사유는 Gemini 초안을 받아 수정해 쓸 수 있습니다. 미연결이면 템플릿 문장이 들어갑니다.</li>
+      </ul>
+    </div>
+    <div class="col">
+      <div class="phone"><img src="assets/img/s-mid.png" alt="중간관리자"></div>
+      <div class="cap">중간관리자 · 검토중 목록</div>
+      <div class="callout" style="margin-top:3mm"><b>관리자 큐 규칙</b><br>관리자 화면은 1차 승인된 신고와, 중간관리자 검토를 거치지 않은(상태 값이 없는) 신고를 처리 대상으로 봅니다. 반려된 건은 상세에서 사유만 확인됩니다.</div>
+    </div>
+  </div>
+  <div class="ftr"><span>팀 어쩌구</span><span class="pn">8</span></div>
+</section>
+
+<!-- ============ 3. 관리자 ============ -->
+<section class="page">
+  <div class="hdr"><span><b>수원대학교 교내 시설관리 앱</b> 기능 설명서</span><span>3. 관리자 앱</span></div>
+  <h1><span class="num">3</span>관리자 앱</h1>
+  <p class="lead">부서별 계정으로 로그인하면 자기 부서(환경관리팀은 자기 구역)의 신고만 보입니다. 탭은 대시보드 · 신고 · 히트맵 · AI 리포트 · 더보기(공문 · QR 스티커 · 공지 · 대관) 다섯 개입니다.</p>
+  <h2>담당 부서 자동 배정</h2>
+  <table>
+    <tr><th style="width:26mm">부서</th><th style="width:30mm">코드 · 계정</th><th>맡는 문제</th><th style="width:48mm">범위</th></tr>
+    <tr><td class="k">환경관리팀</td><td>env · admin, mgr_1~mgr_6</td><td>건물 내부 시설 문제(시설파손 · 수도/위생 · 청결/미화 등)</td><td>6개 구역별 담당. admin은 전 구역 통합</td></tr>
+    <tr><td class="k">전기팀</td><td>elec · elec_mgr</td><td>전기 · 전력(조명, 콘센트, 배선)</td><td>전 캠퍼스</td></tr>
+    <tr><td class="k">소방팀</td><td>fire · fire_mgr</td><td>소방시설(소화기, 감지기, 비상등, 피난 통로)</td><td>전 캠퍼스</td></tr>
+    <tr><td class="k">일반관리팀</td><td>general · general_mgr</td><td>도로 · 야외 환경 · 계단 · 외부 시설</td><td>전 캠퍼스</td></tr>
+    <tr><td class="k">시설 대관팀</td><td>rental</td><td>체육시설 대관 승인 · 반납 · 제재 (4장)</td><td>풋살장 2곳 · 테니스장</td></tr>
+  </table>
+  <p class="mini">배정은 AI 분석의 <code>department</code> 또는 사용자가 고른 분류에서 정해지며, 관리자가 상세 화면에서 바꿀 수 있습니다.</p>
+  <div class="row">
+    <div class="col" style="flex:1.4">
+      <h2>신고 처리 기능</h2>
+      <table>
+        <tr><th style="width:26mm">기능</th><th>내용</th></tr>
+        <tr><td class="k">대시보드</td><td>미해결 · 긴급 · 오늘 접수 · 완료 건수, 구역별 현황, 최근 신고</td></tr>
+        <tr><td class="k">신고 큐</td><td>상태 · 분류 · 긴급도 · 건물 필터, 검색, 최신순 정렬. 중복 합쳐진 수 표시</td></tr>
+        <tr><td class="k">상세</td><td>사진, AI 분석, 1차 검토 결과, GPS 위치, 신고자, 경과 시간</td></tr>
+        <tr><td class="k">상태 변경</td><td>접수됨 → 처리중 → 완료 / 보류. 변경 즉시 학생에게 알림</td></tr>
+        <tr><td class="k">댓글</td><td>학생과 양방향 댓글. 처리 메모 · 답변은 AI 초안 사용 가능</td></tr>
+        <tr><td class="k">공문</td><td>신고를 협조요청 · 작업지시 공문으로 변환해 출력 (3-2)</td></tr>
+        <tr><td class="k">공지</td><td>전 사용자 공지 작성 · 삭제</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="photo" style="aspect-ratio:1440/900"><img src="assets/img/s-admin.png" alt="관리자 대시보드"></div>
+      <div class="cap">관리자 대시보드</div>
+      <div class="photo" style="aspect-ratio:1440/900;margin-top:3mm"><img src="assets/img/s-admin-report.png" alt="신고 상세"></div>
+      <div class="cap">신고 상세 · 상태 변경과 AI 분석 확인</div>
+    </div>
+  </div>
+  <div class="ftr"><span>팀 어쩌구</span><span class="pn">9</span></div>
+</section>
+
+<!-- ============ 3-1 히트맵 ============ -->
+<section class="page">
+  <div class="hdr"><span><b>수원대학교 교내 시설관리 앱</b> 기능 설명서</span><span>3-1. 위험도 히트맵</span></div>
+  <h1><span class="num">3-1</span>위험도 히트맵</h1>
+  <p class="lead">건물마다 위험도 점수(0~100)를 계산해 지도 위에 색으로 올립니다. 점수는 AI가 아니라 코드가 계산하므로 근거를 항목별로 설명할 수 있습니다.</p>
+  <div class="row">
+    <div class="col" style="flex:1.5">
+      <h2>점수 계산식</h2>
+      <div class="callout"><b>score</b> = Σ(미해결 신고별 가중치) + 재발 가점, 100으로 상한</div>
+      <table>
+        <tr><th style="width:34mm">요소</th><th>값</th></tr>
+        <tr><td class="k">긴급도 기본점</td><td>high 30 · medium 14 · low 6</td></tr>
+        <tr><td class="k">분류 배수</td><td>안전위험 ×1.5 · 전기/전력 ×1.3 · 수도/위생 ×1.2 · 그 외 ×1.0</td></tr>
+        <tr><td class="k">방치 경과일</td><td>2일당 +1 (최대 +15)</td></tr>
+        <tr><td class="k">중복 신고</td><td>"저도 겪었어요" 1건당 +4</td></tr>
+        <tr><td class="k">재발 신호</td><td>최근 90일 같은 건물 완료 건 1건당 +3</td></tr>
+        <tr><td class="k">제외</td><td>중간관리자 반려 건, 중복으로 합쳐진 건</td></tr>
+      </table>
+      <h2>위험 등급과 색</h2>
+      <table>
+        <tr><th style="width:22mm">등급</th><th style="width:22mm">점수</th><th>지도 표현</th></tr>
+        <tr><td class="k"><span class="badge b-ok">낮음</span></td><td>0 ~ 19</td><td>초록</td></tr>
+        <tr><td class="k"><span class="badge b-warn">보통</span></td><td>20 ~ 44</td><td>노랑</td></tr>
+        <tr><td class="k"><span class="badge" style="color:#ea580c;border-color:#ea580c;background:#fff1e8">높음</span></td><td>45 ~ 69</td><td>주황</td></tr>
+        <tr><td class="k"><span class="badge b-bad">위험</span></td><td>70 ~ 100</td><td>빨강</td></tr>
+      </table>
+      <p class="mini">색은 점수에 따라 초록 → 노랑 → 주황 → 빨강으로 연속 보간되며 반투명으로 지도 위에 겹쳐집니다.</p>
+    </div>
+    <div class="col">
+      <div class="photo" style="aspect-ratio:1440/900"><img src="assets/img/s-admin-heat.png" alt="히트맵"></div>
+      <div class="cap">관리자 · 위험도 히트맵</div>
+      <h2 style="margin-top:4mm">건물 카드에 함께 보이는 값</h2>
+      <table>
+        <tr><th style="width:26mm">값</th><th>설명</th></tr>
+        <tr><td class="k">openCount</td><td>미해결 신고 수</td></tr>
+        <tr><td class="k">highCount</td><td>그중 긴급(high) 수</td></tr>
+        <tr><td class="k">avgAgeDays</td><td>미해결 신고 평균 경과일</td></tr>
+        <tr><td class="k">recurrence</td><td>최근 90일 반복 발생 수</td></tr>
+        <tr><td class="k">categories</td><td>분류별 건수</td></tr>
+        <tr><td class="k">reasons</td><td>점수가 높은 이유 문장 목록</td></tr>
+      </table>
+      <div class="callout"><b>쓰임</b><br>점수 상위 건물이 주간 리포트의 "핫스팟"이 되고, 예방 점검 순서를 정하는 근거가 됩니다.</div>
+    </div>
+  </div>
+  <div class="ftr"><span>팀 어쩌구</span><span class="pn">10</span></div>
+</section>
+
+<!-- ============ 3-2 주간 리포트 · 공문 ============ -->
+<section class="page">
+  <div class="hdr"><span><b>수원대학교 교내 시설관리 앱</b> 기능 설명서</span><span>3-2. AI 주간 리포트 · AI 공문 초안</span></div>
+  <h1><span class="num">3-2</span>AI 주간 예방정비 리포트 · AI 공문 초안</h1>
+  <p class="lead">숫자는 코드가 세고, 문장만 AI가 씁니다. 통계와 위험도는 검증 가능한 값으로 유지하고, Gemini는 요약 문장과 권고 3~5개만 작성합니다.</p>
+  <div class="row">
+    <div class="col" style="flex:1.5">
+      <h2>주간 리포트 구성</h2>
+      <table>
+        <tr><th style="width:30mm">항목</th><th style="width:20mm">만드는 주체</th><th>내용</th></tr>
+        <tr><td class="k">기간</td><td>코드</td><td>선택한 주의 7일 (weekStart ~ weekEnd)</td></tr>
+        <tr><td class="k">통계</td><td>코드</td><td>신규 · 완료 · 미해결 · 긴급 미해결 건수, 평균 처리시간(시간), 분류별 · 부서별 건수</td></tr>
+        <tr><td class="k">핫스팟</td><td>코드</td><td>위험도 상위 건물(3-1 점수)과 이유</td></tr>
+        <tr><td class="k">요약</td><td>Gemini</td><td>한 주를 설명하는 요약 문장</td></tr>
+        <tr><td class="k">권고</td><td>Gemini</td><td>"대상 → 조치" 형태의 다음 주 예방정비 권고 3~5개</td></tr>
+        <tr><td class="k">저장</td><td>코드</td><td>생성 시각 · 생성자 · 모델명과 함께 보관, 이전 리포트 열람</td></tr>
+      </table>
+      <div class="callout"><b>AI 미연결 시</b> 같은 구조의 리포트를 템플릿 문장으로 만듭니다(상위 핫스팟 2곳 기준). 모델명은 <code>offline-template</code>으로 남아 구분됩니다.</div>
+      <h2>AI 공문 초안</h2>
+      <table>
+        <tr><th style="width:30mm">필드</th><th>내용</th></tr>
+        <tr><td class="k">subject</td><td>공문 제목</td></tr>
+        <tr><td class="k">body</td><td>신고 내용 · 위치 · 긴급도를 반영한 본문</td></tr>
+        <tr><td class="k">actions</td><td>요청 조치사항 2~4개</td></tr>
+        <tr><td class="k">deadlineDays</td><td>처리 기한(일). 긴급 건은 짧게</td></tr>
+        <tr><td class="k">model</td><td>생성 주체. 미연결이면 <code>offline-template</code></td></tr>
+      </table>
+      <p class="mini">공문 종류는 협조요청 · 작업지시 두 가지이며, 관리자가 본문을 고친 뒤 인쇄 · PDF 저장합니다.</p>
+    </div>
+    <div class="col">
+      <div class="photo" style="aspect-ratio:1920/1072"><img src="assets/img/gen/ill-ai-report.jpg" alt="AI 리포트 도해"></div>
+      <div class="cap">주간 리포트 도해 (Gemini 생성)</div>
+      <div class="photo" style="aspect-ratio:1200/1600;margin-top:3mm;max-height:88mm"><img src="assets/img/form-gongmun.jpg" alt="공문 양식" style="object-position:top"></div>
+      <div class="cap">기존 종이 공문 양식 → 앱이 같은 형식으로 출력</div>
+    </div>
+  </div>
+  <div class="ftr"><span>팀 어쩌구</span><span class="pn">11</span></div>
+</section>
+
+<!-- ============ 3-3 QR 생성 ============ -->
+<section class="page">
+  <div class="hdr"><span><b>수원대학교 교내 시설관리 앱</b> 기능 설명서</span><span>3-3. QR 스티커 생성</span></div>
+  <h1><span class="num">3-3</span>QR 스티커 생성</h1>
+  <p class="lead">관리자가 건물 · 층 · 위치별 QR 스티커를 만들어 인쇄합니다. 붙여 두면 학생은 스캔만으로 위치가 채워진 신고 폼에 들어옵니다.</p>
+  <div class="row">
+    <div class="col" style="flex:1.5">
+      <h2>생성 방식</h2>
+      <table>
+        <tr><th style="width:30mm">모드</th><th>내용</th></tr>
+        <tr><td class="k">단일 위치</td><td>건물 + 층(선택) + 상세 위치(선택) 하나로 스티커 1장</td></tr>
+        <tr><td class="k">층별 일괄 생성</td><td>건물의 모든 층에 대해 층별 스티커를 한 번에 생성</td></tr>
+      </table>
+      <h2>스티커 규격</h2>
+      <table>
+        <tr><th style="width:30mm">항목</th><th>값</th></tr>
+        <tr><td class="k">QR 내용</td><td><code>/user?b=건물ID&amp;f=층&amp;loc=위치</code> (사이트 주소 포함)</td></tr>
+        <tr><td class="k">오류 정정</td><td>레벨 M</td></tr>
+        <tr><td class="k">인쇄</td><td>A4 세로, 여백 10mm, 브라우저 인쇄 (화면 요소는 인쇄 제외)</td></tr>
+        <tr><td class="k">표기</td><td>건물명 · 층 · 위치 · "사진으로 신고하세요" 안내 문구</td></tr>
+      </table>
+      <h2>설치 예</h2>
+      <ul>
+        <li>강의실 · 실습실 출입문 옆, 화장실 입구, 엘리베이터 버튼 옆, 복도 소화기함</li>
+        <li>스티커 한 장이 "건물 · 층 · 위치"를 모두 담으므로 학생이 위치를 설명할 필요가 없습니다.</li>
+      </ul>
+    </div>
+    <div class="col">
+      <div class="photo" style="aspect-ratio:1792/2400;max-height:120mm"><img src="assets/img/gen/edit-lab-qr.jpg" alt="실습실 QR 설치 예"></div>
+      <div class="cap">학생회실 출입문 QR 설치 예 (Gemini 생성 합성)</div>
+    </div>
+    <div class="col" style="flex:0.7">
+      <div class="photo"><img src="assets/img/qr-student-multi.png" alt="QR"></div>
+      <div class="cap">학생회관 QR 스티커 예시</div>
+    </div>
+  </div>
+  <div class="ftr"><span>팀 어쩌구</span><span class="pn">12</span></div>
+</section>
+
+<!-- ============ 4. 대관 ============ -->
+<section class="page">
+  <div class="hdr"><span><b>수원대학교 교내 시설관리 앱</b> 기능 설명서</span><span>4. 체육시설 대관</span></div>
+  <h1><span class="num">4</span>체육시설 대관</h1>
+  <p class="lead">종이 신청서를 인쇄해 서명하고 방문 제출하던 절차를 앱 안에서 끝냅니다. 캘린더에서 시간을 고르고, 화면에 서명하면 신청서가 만들어집니다.</p>
+  <div class="flow">
+    <div class="step"><div class="t">① 캘린더 예약</div><div class="d">09:00~21:00, 30분 슬롯<br>다른 팀 예약 현황 공개</div></div>
+    <div class="arr">→</div>
+    <div class="step"><div class="t">② 신청서 작성 · 서명</div><div class="d">참가자 학번 검증<br>캔버스 서명 → 신청서 출력/PDF</div></div>
+    <div class="arr">→</div>
+    <div class="step"><div class="t">③ 대관팀 승인</div><div class="d">대기 → 승인 / 반려<br>학생에게 알림</div></div>
+    <div class="arr">→</div>
+    <div class="step navy"><div class="t">④ 이용 후 반납</div><div class="d">지정 위치 4곳 촬영<br>AI 점검 → 자동 반납 또는 대관팀 확인</div></div>
+  </div>
+  <div class="row">
+    <div class="col" style="flex:2.2">
+      <h2>시설과 조건</h2>
+      <table>
+        <tr><th>시설</th><th style="width:22mm">최소 인원</th><th style="width:44mm">반납 촬영 위치</th></tr>
+        <tr><td class="k">풋살장(대운동장)</td><td>6명</td><td>골대(왼쪽) · 골대(오른쪽) · 중앙 · 벤치·출입구</td></tr>
+        <tr><td class="k">풋살장(법정대)</td><td>6명</td><td>같음</td></tr>
+        <tr><td class="k">테니스장</td><td>2명</td><td>네트(왼쪽) · 네트(오른쪽) · 베이스라인 · 벤치·출입구</td></tr>
+      </table>
+      <h2>신청 상태</h2>
+      <table>
+        <tr><th style="width:24mm">상태</th><th>의미</th></tr>
+        <tr><td class="k"><span class="badge b-gray">대기</span></td><td>신청 완료, 대관팀 확인 전</td></tr>
+        <tr><td class="k"><span class="badge b-ok">승인</span></td><td>이용 가능. 당일 반납 버튼 활성화</td></tr>
+        <tr><td class="k"><span class="badge b-bad">반려</span></td><td>사유와 함께 거절</td></tr>
+        <tr><td class="k"><span class="badge b-warn">반납대기</span></td><td>반납 사진 제출됨, AI 미통과 또는 미연결로 대관팀 수동 확인 중</td></tr>
+        <tr><td class="k"><span class="badge b-navy">반납완료</span></td><td>반납 확정. AI 통과 시 자동(<code>returnAutoApproved</code>) 표시</td></tr>
+      </table>
+      <h2>신청서 · 서명</h2>
+      <ul>
+        <li>참가자 학번은 등록된 학생 목록과 대조해 유효 · 무효를 즉시 표시합니다.</li>
+        <li>서명은 화면 캔버스에서 그린 PNG만 허용하며 신청서에 50×20mm로 인쇄됩니다. 신청서는 바로 출력 · PDF 저장이 됩니다.</li>
+        <li>종이 신청서 사진을 찍으면 Gemini OCR이 폼 전체를 채워 줍니다(AI 연결 시).</li>
+      </ul>
+    </div>
+    <div class="col">
+      <div class="phone crop"><img src="assets/img/s-rental-cal.png" alt="캘린더"></div>
+      <div class="cap">캘린더 · 30분 슬롯 예약</div>
+    </div>
+    <div class="col">
+      <div class="phone crop"><img src="assets/img/s-rental-detail.png" alt="신청 상세"></div>
+      <div class="cap">신청 상세 · 서명 완료 후 신청서 출력</div>
+    </div>
+  </div>
+  <div class="ftr"><span>팀 어쩌구</span><span class="pn">13</span></div>
+</section>
+
+<!-- ============ 4-1 반납 AI ============ -->
+<section class="page">
+  <div class="hdr"><span><b>수원대학교 교내 시설관리 앱</b> 기능 설명서</span><span>4-1. 반납 사진 AI 점검 · 제재</span></div>
+  <h1><span class="num">4-1</span>반납 사진 AI 점검 · 제재</h1>
+  <p class="lead">반납은 "정해진 자리에서 찍은 사진 4장"입니다. 대관팀이 미리 등록한 같은 자리의 기준 사진과 AI가 나란히 비교해 청결 · 훼손 · 장비 반납을 판정합니다.</p>
+  <div class="row">
+    <div class="col" style="flex:1.5">
+      <h2>촬영 규칙</h2>
+      <table class="mini">
+        <tr><th style="width:28mm">규칙</th><th>내용</th></tr>
+        <tr><td class="k">현장 촬영만</td><td>카메라 직접 촬영(<code>capture="environment"</code>). 갤러리의 기존 사진은 거절</td></tr>
+        <tr><td class="k">기록</td><td>촬영 시각, GPS(위도 · 경도 · 오차), 교내 여부(250m 기준)를 사진마다 저장</td></tr>
+        <tr><td class="k">위치 안내</td><td>예: 골대 정면 3m 앞에서 골대와 네트 전체가 보이게</td></tr>
+        <tr><td class="k">기준 사진</td><td>대관팀이 시설별 · 위치별로 1장씩 등록(<code>시설ID:위치ID</code>). 없으면 위치 일치 검사는 생략</td></tr>
+      </table>
+      <h2>AI 판정 결과 (ReturnInspection)</h2>
+      <table class="mini">
+        <tr><th style="width:30mm">필드</th><th>의미</th></tr>
+        <tr><td class="k">isFacilityPhoto</td><td>체육시설 현장 사진인가</td></tr>
+        <tr><td class="k">matchesReference</td><td>기준 사진과 같은 자리 · 같은 방향인가</td></tr>
+        <tr><td class="k">cleanliness</td><td>0~100. 쓰레기 · 음료 · 장비 방치가 없으면 높게</td></tr>
+        <tr><td class="k">damage</td><td>골대 · 네트 · 펜스 · 바닥 파손 여부</td></tr>
+        <tr><td class="k">issues</td><td>발견된 문제 0~4개 (예: 벤치 옆 음료수병 방치)</td></tr>
+        <tr><td class="k">suggestedPenalty</td><td>제재 필요 시 분류, 아니면 none</td></tr>
+        <tr><td class="k">confidence</td><td>0~1. 어둡거나 일부만 보이면 낮게</td></tr>
+      </table>
+      <h2>판정 후 처리</h2>
+      <div class="flow">
+        <div class="step" style="border-color:var(--ok)"><div class="t" style="color:var(--ok)">AI 통과</div><div class="d">4장 모두 문제 없음 → <b>반납완료</b> 자동 확정</div></div>
+        <div class="arr">·</div>
+        <div class="step" style="border-color:var(--warn)"><div class="t" style="color:var(--warn)">AI 미통과</div><div class="d">미통과 위치만 정리 후 다시 촬영, 또는 그대로 제출 → <b>반납대기</b></div></div>
+        <div class="arr">·</div>
+        <div class="step"><div class="t">AI 미연결</div><div class="d">사진만 제출 → <b>반납대기</b>, 대관팀이 직접 확인</div></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="photo" style="aspect-ratio:2400/1792"><img src="assets/img/gen/ill-return-check.jpg" alt="기준 사진 비교 도해"></div>
+      <div class="cap">기준 사진 · 반납 사진 비교 도해 (Gemini 생성)</div>
+      <div class="row" style="gap:3mm;margin-top:3mm">
+        <div class="col"><div class="phone crop"><img src="assets/img/s-rental-return.png" alt="반납 촬영"></div><div class="cap">학생 · 4곳 촬영</div></div>
+        <div class="col"><div class="phone crop"><img src="assets/img/s-admin-rental.png" alt="대관팀"></div><div class="cap">대관팀 · 반납 확인</div></div>
+      </div>
+    </div>
+  </div>
+  <h2>제재와 이용 정지</h2>
+  <table class="mini">
+    <tr><th style="width:26mm">제재 사유</th><td>예약 후 미이용 · 시설 훼손 · 시설 불결 사용 · 규정 위반 · 기타</td></tr>
+    <tr><th>누적</th><td>사유 · 상세 · 신청 ID · 시설 · 날짜 · 부여자를 기록하고 학생 화면에 "제재 n회 누적" 표시. <b>3회 이상</b>이면 경고 색, 대관팀 화면에 이용 정지 버튼 표시</td></tr>
+    <tr><th>이용 정지</th><td>대관팀이 정지 · 해제. 정지 중에는 새 신청 불가</td></tr>
+  </table>
+  <div class="ftr"><span>팀 어쩌구</span><span class="pn">14</span></div>
+</section>
+
+<!-- ============ 5. 시스템 콘솔 ============ -->
+<section class="page">
+  <div class="hdr"><span><b>수원대학교 교내 시설관리 앱</b> 기능 설명서</span><span>5. 시스템 콘솔</span></div>
+  <h1><span class="num">5</span>시스템 콘솔 (/dev)</h1>
+  <p class="lead">운영자가 데이터와 공지, 대관을 한 화면에서 관리하는 데스크톱 화면입니다. 데모 시연 전 데이터를 초기화하거나 저장 상태를 점검할 때 씁니다.</p>
+  <div class="row">
+    <div class="col" style="flex:1.3">
+      <h2>탭 구성</h2>
+      <table>
+        <tr><th style="width:22mm">탭</th><th>기능</th></tr>
+        <tr><td class="k">현황</td><td>신고 · 대관 · 공지 건수, AI 연결 모드(edge · direct · off), 저장 모드(localStorage · Supabase), 알림 권한 상태</td></tr>
+        <tr><td class="k">데이터</td><td>컬렉션별 저장 용량 확인, 전체 JSON 내보내기, 데모 데이터 초기화(신고 · 대관은 시드로, 공지 · 제재 · 리포트는 비움)</td></tr>
+        <tr><td class="k">공지</td><td>공지 작성 · 삭제 (작성자 역할 dev)</td></tr>
+        <tr><td class="k">대관</td><td>대관 신청 전체 열람 · 상태 조정</td></tr>
+      </table>
+      <h2>저장 컬렉션</h2>
+      <table>
+        <tr><th style="width:36mm">컬렉션</th><th>내용</th></tr>
+        <tr><td class="k">reports</td><td>시설 신고</td></tr>
+        <tr><td class="k">announcements</td><td>공지</td></tr>
+        <tr><td class="k">sports_apps</td><td>체육시설 대관 신청</td></tr>
+        <tr><td class="k">penalties</td><td>제재 기록</td></tr>
+        <tr><td class="k">suspensions</td><td>이용 정지 상태(사용자별 맵)</td></tr>
+        <tr><td class="k">maintenance_reports</td><td>주간 예방정비 리포트</td></tr>
+      </table>
+      <p class="mini">여섯 컬렉션은 localStorage 키 <code>suwon_*</code>로 저장되며, Supabase 연결 시 같은 이름의 문서 테이블로 동기화됩니다.</p>
+    </div>
+    <div class="col">
+      <div class="photo" style="aspect-ratio:1440/900"><img src="assets/img/s-dev.png" alt="시스템 콘솔"></div>
+      <div class="cap">시스템 콘솔 · 현황 탭</div>
+      <div class="photo" style="aspect-ratio:1440/900;margin-top:3mm"><img src="assets/img/s-landing.png" alt="랜딩"></div>
+      <div class="cap">시작 페이지 · 역할별 진입(/user · /midadmin · /admin · /dev)</div>
+    </div>
+  </div>
+  <div class="ftr"><span>팀 어쩌구</span><span class="pn">15</span></div>
+</section>
+
+<!-- ============ 6. 보안 ============ -->
+<section class="page">
+  <div class="hdr"><span><b>수원대학교 교내 시설관리 앱</b> 기능 설명서</span><span>6. 보안 · 데이터 저장 · 환경 변수</span></div>
+  <h1><span class="num">6</span>보안 · 데이터 저장 · 환경 변수</h1>
+  <p class="lead">AI 키는 브라우저에 절대 내려가지 않습니다. 모든 Gemini 호출은 같은 사이트의 서버 함수를 거치고, 키는 그 함수의 암호화 Secret에만 있습니다.</p>
+  <h2>AI 호출 경로</h2>
+  <div class="flow">
+    <div class="step"><div class="t">브라우저 (앱)</div><div class="d">사진 · 텍스트를 프록시로 전송<br>키 없음, 번들에도 없음</div></div>
+    <div class="arr">→</div>
+    <div class="step navy"><div class="t">/api/ai-proxy</div><div class="d">Cloudflare Pages Function<br>origin 검사 · 모델 allowlist · 속도 제한<br>Secret <code>GEMINI_API_KEY</code> 부착</div></div>
+    <div class="arr">→</div>
+    <div class="step"><div class="t">Gemini API</div><div class="d">generateContent · embedContent<br>응답은 프록시가 정리해 전달</div></div>
+  </div>
+  <div class="row">
+    <div class="col" style="flex:1.5">
+      <h2>AI 연결 모드</h2>
+      <table>
+        <tr><th style="width:16mm">모드</th><th style="width:36mm">조건</th><th>설명</th></tr>
+        <tr><td class="k">edge</td><td>프록시 주소가 있음</td><td>기본. 서버 키 사용. 프록시가 고장나면 자동으로 off(또는 direct)로 전환</td></tr>
+        <tr><td class="k">direct</td><td><code>VITE_GEMINI_API_KEY</code> 존재</td><td>비상용. 브라우저가 직접 호출하므로 <b>배포 환경변수에는 넣지 않음</b></td></tr>
+        <tr><td class="k">off</td><td>둘 다 없음</td><td>모든 AI 기능이 규칙 기반 대체 동작으로 전환</td></tr>
+      </table>
+      <h2>데이터 저장</h2>
+      <table>
+        <tr><th style="width:30mm">모드</th><th>동작</th></tr>
+        <tr><td class="k">localStorage 단독</td><td>기본. 데모 시드가 들어 있고 기기 안에서만 동작. 네트워크 없이도 전체 기능 사용</td></tr>
+        <tr><td class="k">Supabase 연결</td><td>URL · anon 키 설정 시 컬렉션을 클라우드 문서 테이블로 동기화, Realtime 채널로 다른 기기 변경 즉시 반영. 사진은 Storage에 저장</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <h2>보안 규칙</h2>
+      <ul>
+        <li>프록시는 같은 origin, 허용 목록, <code>*.pages.dev</code> 프리뷰, localhost에서 온 요청만 받습니다.</li>
+        <li>호출 가능한 모델은 allowlist로 제한하며 <code>GEMINI_ALLOWED_MODELS</code>로 조정합니다.</li>
+        <li>요청 빈도를 제한해 키 남용을 막습니다.</li>
+        <li>오류 응답에 키나 Gemini 원문 오류를 노출하지 않습니다.</li>
+        <li>로컬 개발은 <code>.env.local</code>(git 제외)에 같은 이름의 키를 두면 같은 핸들러가 붙습니다.</li>
+        <li>데모 계정의 비밀번호(1234)와 자동 로그인 저장은 시연용 공개 데이터입니다.</li>
+      </ul>
+    </div>
+  </div>
+  <h2>환경 변수</h2>
+  <table class="mini">
+    <tr><th style="width:46mm">변수</th><th style="width:16mm">구분</th><th>설명</th></tr>
+    <tr><td class="k">GEMINI_API_KEY</td><td>서버</td><td>Gemini 키. Cloudflare 암호화 Secret 또는 로컬 <code>.env.local</code>. 브라우저 번들에 포함되지 않음</td></tr>
+    <tr><td class="k">VITE_AI_PROXY_URL</td><td>선택</td><td>프록시 주소. 비우면 Supabase 함수 또는 같은 origin의 <code>/api/ai-proxy</code></td></tr>
+    <tr><td class="k">VITE_GEMINI_MODEL</td><td>선택</td><td>생성 모델 (기본 gemini-2.5-flash)</td></tr>
+    <tr><td class="k">VITE_SUPABASE_URL</td><td>선택</td><td>Supabase 프로젝트 URL</td></tr>
+    <tr><td class="k">VITE_SUPABASE_ANON_KEY</td><td>선택</td><td>Supabase anon 키</td></tr>
+    <tr><td class="k">VITE_GEMINI_API_KEY</td><td>비상용</td><td>브라우저 직접 호출. 배포에는 사용 금지</td></tr>
+  </table>
+  <div class="ftr"><span>팀 어쩌구</span><span class="pn">16</span></div>
+</section>
+
+<!-- ============ 7. 데이터 모델 ============ -->
+<section class="page">
+  <div class="hdr"><span><b>수원대학교 교내 시설관리 앱</b> 기능 설명서</span><span>7. 데이터 모델 요약</span></div>
+  <h1><span class="num">7</span>데이터 모델 요약</h1>
+  <p class="lead">핵심 문서는 신고(IssueReport)와 대관 신청(SportsApplication) 두 가지입니다. 아래는 관리자와 학생 화면에 실제로 보이는 필드만 추렸습니다.</p>
+  <div class="row">
+    <div class="col">
+      <h2>신고 IssueReport</h2>
+      <table class="mini">
+        <tr><th style="width:30mm">필드</th><th>설명</th></tr>
+        <tr><td class="k">id · title · description</td><td>식별자 · 제목 · 설명</td></tr>
+        <tr><td class="k">category</td><td>6개 분류 중 하나</td></tr>
+        <tr><td class="k">buildingId · zone</td><td>건물(26개) · 구역(A~F)</td></tr>
+        <tr><td class="k">department</td><td>env · elec · fire · general</td></tr>
+        <tr><td class="k">status</td><td>접수됨 · 처리중 · 완료 · 보류</td></tr>
+        <tr><td class="k">midStatus · midManagerName<br>· midManagerNote</td><td>1차 검토 상태 · 담당자 · 의견</td></tr>
+        <tr><td class="k">priority</td><td>low · medium · high</td></tr>
+        <tr><td class="k">source</td><td>manual · ai · qr</td></tr>
+        <tr><td class="k">aiAnalysis</td><td>AI 분석 원본(1-1)</td></tr>
+        <tr><td class="k">imageUrl · location · floor</td><td>사진 · 상세 위치 · 층</td></tr>
+        <tr><td class="k">geo</td><td>GPS 측위 결과</td></tr>
+        <tr><td class="k">duplicateOf · duplicateCount</td><td>중복 연결 · "저도 겪었어요" 수</td></tr>
+        <tr><td class="k">comments</td><td>댓글(작성자 · 역할 · 내용 · 시각)</td></tr>
+        <tr><td class="k">reportedBy · reportedAt<br>· updatedAt · resolvedAt</td><td>신고자 · 시각 기록</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <h2>대관 신청 SportsApplication</h2>
+      <table class="mini">
+        <tr><th style="width:30mm">필드</th><th>설명</th></tr>
+        <tr><td class="k">id · facilityId<br>· facilityName</td><td>신청 번호 · 시설</td></tr>
+        <tr><td class="k">applicantId · applicantName<br>· department</td><td>신청자 학번 · 이름 · 소속</td></tr>
+        <tr><td class="k">rentalDate · 시간 슬롯</td><td>이용 날짜 · 30분 단위 시간</td></tr>
+        <tr><td class="k">participants</td><td>참가자 학번 목록(유효성 표시)</td></tr>
+        <tr><td class="k">signature</td><td>캔버스 서명 PNG</td></tr>
+        <tr><td class="k">status</td><td>대기 · 승인 · 반려 · 반납대기 · 반납완료</td></tr>
+        <tr><td class="k">returnPhotos</td><td>위치별 반납 사진(url · 촬영 시각 · geo · 판정)</td></tr>
+        <tr><td class="k">returnAutoApproved</td><td>AI 통과로 자동 반납된 건 표시</td></tr>
+        <tr><td class="k">appliedAt · updatedAt<br>· returnRequestedAt</td><td>시각 기록</td></tr>
+      </table>
+      <h2>부속 문서</h2>
+      <table class="mini">
+        <tr><th style="width:30mm">문서</th><th>주요 필드</th></tr>
+        <tr><td class="k">Penalty</td><td>userId · reason · detail · applicationId · facilityName · rentalDate · issuedBy · issuedAt</td></tr>
+        <tr><td class="k">Suspension</td><td>userId → { suspended, by, at }</td></tr>
+        <tr><td class="k">MaintenanceReport</td><td>weekStart · weekEnd · stats · hotspots · summary · recommendations · model</td></tr>
+        <tr><td class="k">BuildingRisk</td><td>buildingId · score · level · openCount · highCount · avgAgeDays · recurrence · reasons</td></tr>
+        <tr><td class="k">Announcement</td><td>title · content · author · authorRole · postedAt</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="ftr"><span>팀 어쩌구</span><span class="pn">17</span></div>
+</section>
+
+<!-- ============ 부록 ============ -->
+<section class="page">
+  <div class="hdr"><span><b>수원대학교 교내 시설관리 앱</b> 기능 설명서</span><span>부록</span></div>
+  <h1><span class="num">A</span>부록. 라우트 · 데모 계정 · 기존 절차와의 비교</h1>
+  <h2>라우트와 데모 계정 (비밀번호 모두 1234)</h2>
+  <table class="mini">
+    <tr><th style="width:22mm">경로</th><th style="width:30mm">역할</th><th>계정</th><th style="width:36mm">화면 형태</th></tr>
+    <tr><td class="k">/</td><td>시작 페이지</td><td>—</td><td>역할별 진입 안내</td></tr>
+    <tr><td class="k">/user</td><td>학생 · 교직원</td><td>user1 ~ user5</td><td>모바일 (하단 탭 5개)</td></tr>
+    <tr><td class="k">/midadmin</td><td>중간관리자</td><td>mid_1 ~ mid_6 (구역 1~6)</td><td>모바일</td></tr>
+    <tr><td class="k">/admin</td><td>관리자</td><td>admin(통합) · mgr_1~mgr_6(환경관리팀 구역) · elec_mgr · fire_mgr · general_mgr · rental(대관팀)</td><td>모바일 · 데스크톱</td></tr>
+    <tr><td class="k">/dev</td><td>시스템 콘솔</td><td>dev (별칭 developer)</td><td>데스크톱</td></tr>
+  </table>
+  <h2 style="margin-top:4mm">기존 절차와 우리 시스템</h2>
+  <table class="mini">
+    <tr><th style="width:30mm">장면</th><th>기존 절차</th><th>우리 시스템</th></tr>
+    <tr><td class="k">고장 발견</td><td>조교나 행정실에 말로 전달, 또는 그냥 지나침</td><td>사진 한 장 → AI가 신고서 작성 → 즉시 접수</td></tr>
+    <tr><td class="k">위치 설명</td><td>"3층 복도 끝 소화기 옆" 같은 말로 설명</td><td>QR 스캔 또는 GPS 추천으로 자동 입력</td></tr>
+    <tr><td class="k">담당 부서 찾기</td><td>행정실이 전화로 확인해 전달</td><td>분류에 따라 4개 부서 · 6개 구역으로 자동 배정</td></tr>
+    <tr><td class="k">처리 결과</td><td>신고자는 결과를 알 수 없음</td><td>상태가 바뀔 때마다 알림, 내 신고에서 확인</td></tr>
+    <tr><td class="k">같은 문제 중복 신고</td><td>부서에 같은 전화가 여러 번</td><td>중복 감지 → "저도 겪었어요"로 합쳐 우선순위만 올림</td></tr>
+    <tr><td class="k">예방 점검</td><td>담당자 경험에 의존</td><td>위험도 히트맵 · 주간 리포트로 점검 순서 제시</td></tr>
+    <tr><td class="k">체육시설 대관</td><td>신청서 인쇄 → 서명 → 방문 제출 → 반납 확인 방문</td><td>캘린더 예약 → 화면 서명 → 사진 4장 반납 → AI 점검 자동 반납</td></tr>
+  </table>
+  <h2 style="margin-top:4mm">열거형 한눈에</h2>
+  <table class="mini">
+    <tr><th style="width:30mm">이름</th><th>값</th></tr>
+    <tr><td class="k">IssueCategory</td><td>시설파손 · 전기/전력 · 수도/위생 · 청결/미화 · 안전위험 · 기타</td></tr>
+    <tr><td class="k">IssueStatus</td><td>접수됨 · 처리중 · 완료 · 보류</td></tr>
+    <tr><td class="k">MidApprovalStatus</td><td>검토중 · 1차승인 · 반려</td></tr>
+    <tr><td class="k">DepartmentId</td><td>env · elec · fire · general</td></tr>
+    <tr><td class="k">SportsAppStatus</td><td>대기 · 승인 · 반려 · 반납대기 · 반납완료</td></tr>
+    <tr><td class="k">PenaltyReason</td><td>예약 후 미이용 · 시설 훼손 · 시설 불결 사용 · 규정 위반 · 기타</td></tr>
+    <tr><td class="k">RiskLevel</td><td>low(0~19) · mid(20~44) · high(45~69) · critical(70~)</td></tr>
+  </table>
+  <h2 style="margin-top:4mm">준비 중인 항목</h2>
+  <ul>
+    <li><b>풋살장 기준 사진</b>: 대관팀 계정에서 위치 4곳의 직접 촬영분을 등록하면 반납 비교 정밀도가 올라갑니다.</li>
+    <li><b>서버 푸시 알림(Web Push)</b>: 지금은 앱이 열려 있거나 설치형 PWA일 때 알림이 뜨며, 서버 푸시는 운영 단계에서 붙입니다.</li>
+    <li><b>학사 계정 연동</b>: 데모 계정을 학교 포털 계정으로 대체합니다.</li>
+  </ul>
+  <div class="ftr"><span>팀 어쩌구</span><span class="pn">18</span></div>
+</section>
+
+</body>
+</html>
