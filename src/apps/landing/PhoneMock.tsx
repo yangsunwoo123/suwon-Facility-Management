@@ -30,10 +30,10 @@ export default function PhoneMock() {
           <div className="px-3 pb-4 space-y-2.5">
             {/* 실제 사진 + AI 탐지 박스 + 스캔 라인 */}
             <div className="relative aspect-[2.1/1] rounded-2xl overflow-hidden border border-line bg-surface-3">
-              <img src="/photos/mock-curb.webp" alt="화단 경계석이 깨진 캠퍼스 인도 사진"
-                width={900} height={428} decoding="async" className="absolute inset-0 w-full h-full object-cover" />
+              <img src="/photos/mock-curb.webp" alt="화단 경계석이 부서져 흙이 쏟아진 캠퍼스 인도 사진"
+                width={1260} height={600} decoding="async" className="absolute inset-0 w-full h-full object-cover" />
                             {/* 탐지 박스 — 사진 오른쪽 아래 깨진 경계석 */}
-              <div className="absolute left-[57%] top-[64%] w-[40%] h-[33%] rounded-md border-2 border-ai-to shadow-[0_0_0_2px_rgba(255,255,255,.35)]">
+              <div className="absolute left-[8%] top-[46%] w-[74%] h-[50%] rounded-md border-2 border-ai-to shadow-[0_0_0_2px_rgba(255,255,255,.35)]">
                 <span aria-hidden className="absolute -left-[2px] -top-[2px] w-3 h-3 border-l-[3px] border-t-[3px] border-white rounded-tl" />
                 <span aria-hidden className="absolute -right-[2px] -bottom-[2px] w-3 h-3 border-r-[3px] border-b-[3px] border-white rounded-br" />
                 <span className="absolute -top-3 left-0 whitespace-nowrap text-[9.5px] font-extrabold text-white bg-ai-to rounded-full px-1.5 py-[1px] shadow-card">경계석 파손 94%</span>
