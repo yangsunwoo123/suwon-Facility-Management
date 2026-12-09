@@ -2,10 +2,11 @@
  * Gemini 호출 계층
  *
  * 호출 우선순위:
- *   1. Edge Function 프록시 (VITE_AI_PROXY_URL 또는 `${VITE_SUPABASE_URL}/functions/v1/ai-proxy`)
- *      → API 키가 서버에만 존재. 운영 권장.
- *   2. 브라우저 직접 호출 (VITE_GEMINI_API_KEY) → 키가 번들에 노출됨. 발표 데모 전용.
- *   3. 둘 다 없으면 null 반환 → 호출부는 규칙 기반(offline) 추정으로 폴백한다.
+ *   1. 서버 프록시 → API 키가 서버에만 존재. 항상 이 경로가 기본.
+ *      VITE_AI_PROXY_URL > `${VITE_SUPABASE_URL}/functions/v1/ai-proxy` > 같은 origin 의 `/api/ai-proxy`
+ *      (`/api/ai-proxy` 는 배포에서는 Cloudflare Pages Function, 로컬에서는 vite.config.ts 의 aiProxyDev 가 서빙)
+ *   2. 브라우저 직접 호출 (VITE_GEMINI_API_KEY) → 키가 번들에 노출됨. 프록시가 고장났을 때의 데모 비상용.
+ *   3. 프록시가 503(키 미설정)·연결 실패이고 직접 키도 없으면 null 반환 → 호출부는 규칙 기반(offline) 추정으로 폴백한다.
  */
 import { supabaseUrl } from '../lib/supabase';
 
@@ -15,12 +16,18 @@ const GEN_MODEL = import.meta.env.VITE_GEMINI_MODEL?.trim() || 'gemini-2.5-flash
 const EMBED_MODEL = 'gemini-embedding-001';
 const EMBED_DIM = 256;
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+const SAME_ORIGIN_PROXY = '/api/ai-proxy';
 
 function proxyUrl(): string {
   const explicit = import.meta.env.VITE_AI_PROXY_URL?.trim();
   if (explicit) return explicit;
   const sb = supabaseUrl();
-  return sb ? `${sb.replace(/\/$/, '')}/functions/v1/ai-proxy` : '';
+  return sb ? `${sb.replace(/\/$/, '')}/functions/v1/ai-proxy` : SAME_ORIGIN_PROXY;
+}
+
+/** 현재 사용하는 프록시 주소 (시스템 콘솔 표시용) */
+export function aiProxyUrl(): string {
+  return proxyUrl();
 }
 
 function directKey(): string {
@@ -55,9 +62,11 @@ async function callGemini(path: string, body: unknown): Promise<unknown> {
 
   if (mode === 'edge' && !proxyBroken) {
     try {
-      // anon 키는 공개 키이지만 프록시가 무작위 호출을 거르는 데 사용한다 (ai-proxy/index.ts 참고)
-      const anon = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() ?? '';
-      const res = await fetch(proxyUrl(), {
+      // Supabase Edge Function 을 쓸 때만: anon 키는 공개 키이지만 프록시가 무작위 호출을 거르는 데 사용한다.
+      // 같은 origin 의 /api/ai-proxy(Cloudflare Pages Function)는 anon 키를 요구하지 않는다.
+      const url = proxyUrl();
+      const anon = url === SAME_ORIGIN_PROXY ? '' : (import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() ?? '');
+      const res = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -95,6 +104,8 @@ export interface GenerateOptions {
   prompt: string;
   /** data URL 또는 base64. 이미지가 있으면 멀티모달 요청 */
   imageDataUrl?: string;
+  /** 여러 장을 보낼 때(기준 사진 + 반납 사진 등). imageDataUrl 뒤에 순서대로 붙는다 */
+  imageDataUrls?: string[];
   /** Gemini responseSchema (OpenAPI 서브셋) */
   schema?: Record<string, unknown>;
   temperature?: number;
@@ -110,8 +121,9 @@ function splitDataUrl(dataUrl: string): { mimeType: string; data: string } {
 /** JSON 응답을 요구하는 생성 호출. AI 미연결/실패 시 null */
 export async function generateJson<T>(opts: GenerateOptions): Promise<T | null> {
   const parts: unknown[] = [{ text: opts.prompt }];
-  if (opts.imageDataUrl) {
-    const { mimeType, data } = splitDataUrl(opts.imageDataUrl);
+  for (const img of [opts.imageDataUrl, ...(opts.imageDataUrls ?? [])]) {
+    if (!img) continue;
+    const { mimeType, data } = splitDataUrl(img);
     parts.push({ inline_data: { mime_type: mimeType, data } });
   }
   const body: Record<string, unknown> = {

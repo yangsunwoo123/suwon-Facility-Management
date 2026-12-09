@@ -51,14 +51,17 @@ src/
   utils/  qr.ts(URL 파라미터 b/f/loc) · docTemplates.ts(공문/양식 HTML)
   data/geo.ts  건물 위경도(OSM 중심값, approx=추정 4곳) · nearestBuildings / isOnCampus
   lib/geolocate.ts  Geolocation 래퍼(locate/geoPermissionGranted, 한국어 에러) → user/components LocationSuggest
-supabase/ schema.sql · functions/ai-proxy/index.ts (Gemini 프록시 Edge Function)
+functions/api/ai-proxy.ts  Gemini 프록시 Cloudflare Pages Function → 배포 사이트 `/api/ai-proxy` (키는 Cloudflare Secret `GEMINI_API_KEY`)
+                           vite.config.ts 의 aiProxyDev 플러그인이 dev/preview 에서 같은 핸들러를 `/api/ai-proxy` 에 붙임(.env.local 의 GEMINI_API_KEY)
+public/_routes.json        Functions 호출을 `/api/*` 로 한정 (정적 자산은 함수 미경유)
+supabase/ schema.sql · functions/ai-proxy/index.ts (같은 프록시의 Supabase Edge Function 버전, Supabase 를 쓸 때의 대안)
 ```
 
 ## 데이터 흐름
 - `store.ts`: localStorage 우선 + Supabase write-through. 컬렉션 reports/announcements/sports_apps/penalties/suspensions/maintenance_reports.
   구독은 `onStoreChange(cb, [collections])`, 연결 상태는 `getSyncState/onSyncStateChange`(SyncDot).
 - Supabase 미설정(`VITE_SUPABASE_URL` 비어 있음) → 기기 단독 모드. 설정 시 `documents` 테이블(collection/id/data jsonb) + Realtime, 사진은 Storage 버킷 `report-images`.
-- AI: Edge Function `ai-proxy`(권장) → `VITE_GEMINI_API_KEY` 직접 호출(데모 전용) → 오프라인 규칙 기반 폴백. 모든 AI 기능은 키 없이도 동작해야 함.
+- AI: 서버 프록시(`VITE_AI_PROXY_URL` > Supabase 설정 시 `${VITE_SUPABASE_URL}/functions/v1/ai-proxy` > 기본 같은 origin `/api/ai-proxy` Pages Function) → `VITE_GEMINI_API_KEY` 직접 호출(비상용) → 오프라인 규칙 기반 폴백. 모든 AI 기능은 키 없이도 동작해야 함. 프록시 503(키 미설정)·연결 실패 시 `proxyBroken` 으로 1회 기억 후 폴백.
 - 알림: 사용자 앱은 내 신고 상태 변경, 관리자/중간관리자 앱은 범위 내 새 신고 → `notify()`.
 
 ## 워크플로
@@ -93,9 +96,9 @@ supabase/ schema.sql · functions/ai-proxy/index.ts (Gemini 프록시 Edge Funct
 관리자 로그인 화면 로고 5회 탭 → `/dev`.
 
 ## 보안 규칙
-- Gemini API 키는 Edge Function secret `GEMINI_API_KEY` 또는 로컬 `.env.local`(`VITE_GEMINI_API_KEY`)에만. Cloudflare 환경변수에 절대 넣지 않음.
+- Gemini API 키는 Cloudflare Pages **암호화 Secret** `GEMINI_API_KEY`(Pages Function 이 읽음), Supabase Edge Function secret `GEMINI_API_KEY`, 로컬 `.env.local` 의 `GEMINI_API_KEY`(VITE_ 접두사 없음 → 번들 미포함)에만. `VITE_*` 변수에는 절대 넣지 않음(번들에 노출). 커밋 전 `dist`/저장소에 키 문자열이 없는지 확인. 메모리 파일에도 키를 저장하지 않음.
 - `.gitignore`: `*.local`, `.env`, `.env.*`(`.env.example` 제외), `.claude/`.
-- 2026-11-12 보안 점검 반영: `ai-proxy`는 모델 allowlist·CORS origin allowlist(`ALLOWED_ORIGINS` secret)·본문/이미지 크기 상한·IP별 속도 제한·anon 키 헤더 검사·오류 본문 미노출. 키는 `x-goog-api-key` 헤더로만 전송(URL 쿼리 금지). 클라우드에서 온 문자열을 `document.write`/`innerHTML`/`srcDoc`에 넣을 땐 반드시 `esc()`(`utils/docTemplates.ts`) 사용, 미리보기 iframe은 `sandbox=""`. `schema.sql`은 CHECK 제약·버킷 크기/MIME 제한 포함(재실행 가능). 데모 계정 하드코딩·자동 로그인 평문 저장·anon 전체 RLS는 데모용으로 의도적 유지 → 실서비스 전환 시 Supabase Auth + 역할 기반 RLS.
+- 2026-11-12 보안 점검 반영(2026-12-08 Pages Function 으로 이식, 동일 규칙): `ai-proxy`는 모델 allowlist·CORS origin allowlist(`ALLOWED_ORIGINS` secret)·본문/이미지 크기 상한·IP별 속도 제한·anon 키 헤더 검사(Supabase 버전만; Pages Function 은 같은 origin 이라 미요구)·오류 본문 미노출. 키는 `x-goog-api-key` 헤더로만 전송(URL 쿼리 금지). 클라우드에서 온 문자열을 `document.write`/`innerHTML`/`srcDoc`에 넣을 땐 반드시 `esc()`(`utils/docTemplates.ts`) 사용, 미리보기 iframe은 `sandbox=""`. `schema.sql`은 CHECK 제약·버킷 크기/MIME 제한 포함(재실행 가능). 데모 계정 하드코딩·자동 로그인 평문 저장·anon 전체 RLS는 데모용으로 의도적 유지 → 실서비스 전환 시 Supabase Auth + 역할 기반 RLS.
 - 체육 대관 제출 검증(`SportsBookingApp.handleSubmit`): 지난 날짜·2시간 초과·최소 인원·참가자 중복·같은 시설/날짜/시간대 겹침(반려·반납완료 제외) 모두 차단.
 
 ## 개발 시 주의

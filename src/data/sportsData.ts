@@ -1,10 +1,31 @@
-import type { SportsApplication } from './types';
+import type { SportsApplication, SportsFacilityId } from './types';
 
 export const SPORTS_FACILITIES = [
   { id: 'futsal-main' as const, name: '풋살장(대운동장)', emoji: '⚽', color: '#1a56db', bg: '#eff6ff' },
   { id: 'futsal-law'  as const, name: '풋살장(법정대)',   emoji: '🏟️', color: '#0891b2', bg: '#f0f9ff' },
   { id: 'tennis'      as const, name: '테니스장',         emoji: '🎾', color: '#0f9d58', bg: '#f0fdf4' },
 ];
+
+/** 반납 사진 지정 위치. 파노라마 대신 같은 자리에서 찍은 사진을 기준 사진과 비교한다 */
+export interface ReturnCheckpoint { id: string; label: string; hint: string }
+
+const FUTSAL_CHECKPOINTS: ReturnCheckpoint[] = [
+  { id: 'goal-left',  label: '골대 (왼쪽)',  hint: '골대 정면 3m 앞에서 골대와 네트 전체가 보이게' },
+  { id: 'goal-right', label: '골대 (오른쪽)', hint: '반대편 골대도 같은 거리에서' },
+  { id: 'center',     label: '중앙',        hint: '센터서클에서 코트 전체가 보이게 가로로' },
+  { id: 'bench',      label: '벤치·출입구',  hint: '벤치와 출입문, 쓰레기통이 함께 보이게' },
+];
+const TENNIS_CHECKPOINTS: ReturnCheckpoint[] = [
+  { id: 'net-left',  label: '네트 (왼쪽)',  hint: '네트 기둥과 코트 반쪽이 보이게' },
+  { id: 'net-right', label: '네트 (오른쪽)', hint: '반대편 네트 기둥에서' },
+  { id: 'baseline',  label: '베이스라인',    hint: '베이스라인 뒤에서 코트 전체가 보이게' },
+  { id: 'bench',     label: '벤치·출입구',  hint: '벤치와 출입문, 쓰레기통이 함께 보이게' },
+];
+export const RETURN_CHECKPOINTS: Record<SportsFacilityId, ReturnCheckpoint[]> = {
+  'futsal-main': FUTSAL_CHECKPOINTS,
+  'futsal-law':  FUTSAL_CHECKPOINTS,
+  'tennis':      TENNIS_CHECKPOINTS,
+};
 
 export const FACILITY_MIN_PARTICIPANTS: Record<string, number> = {
   'futsal-main': 6,

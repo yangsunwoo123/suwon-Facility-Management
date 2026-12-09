@@ -5,15 +5,18 @@
 import { useState, useEffect, useRef, useCallback, type ReactNode } from 'react';
 import {
   AlertTriangle, Calendar as CalendarIcon, Camera, Check, ChevronLeft, ChevronRight, Clock, Eraser, FileText,
-  Inbox, PenLine, Plus, Printer, ShieldAlert, X, Sparkles, ScanLine, Users,
+  Inbox, PenLine, Plus, Printer, ShieldAlert, X, Sparkles, ScanLine, Users, MapPin, RotateCcw, ShieldCheck,
 } from 'lucide-react';
 import { Badge, Button, Card, Chip, EmptyState, Field, IconButton, Input, SectionTitle, Textarea, TopBar } from '../components/ui';
 import { loadSportsApplications, addSportsApplication, updateSportsApplication, getUserPenalties, isUserSuspended, onStoreChange } from '../data/store';
-import { SPORTS_FACILITIES, FACILITY_MIN_PARTICIPANTS, VALID_USER_IDS } from '../data/sportsData';
+import { SPORTS_FACILITIES, FACILITY_MIN_PARTICIPANTS, VALID_USER_IDS, RETURN_CHECKPOINTS, type ReturnCheckpoint } from '../data/sportsData';
+import { getFacilityReturnRefs } from '../data/returnRefs';
+import { locate } from '../lib/geolocate';
+import { isOnCampus } from '../data/geo';
 import { toast } from '../lib/notify';
 import { esc } from '../utils/docTemplates';
-import { aiAvailable, compressImage, draftRentalApplication, extractRentalFormFromImage, extractParticipantsFromImage, inspectReturnPhoto, type ReturnInspection } from '../ai';
-import type { SportsApplication, SportsFacilityId, Penalty, SportsAppStatus } from '../data/types';
+import { aiAvailable, compressImage, draftRentalApplication, extractRentalFormFromImage, extractParticipantsFromImage, inspectReturnSet, type ReturnSetResult } from '../ai';
+import type { SportsApplication, SportsFacilityId, Penalty, SportsAppStatus, ReturnPhoto, ReturnReview } from '../data/types';
 
 type Screen = 'calendar' | 'apply' | 'myapps' | 'appdetail' | 'sign' | 'return' | 'penalties';
 type PStatus = 'valid' | 'invalid' | 'empty';
@@ -324,11 +327,14 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
   const [fNotes, setFNotes]           = useState('');
   const [fError, setFError]           = useState('');
   const [fAppNum, setFAppNum]         = useState('');
-  const [returnPhotoUrl, setReturnPhotoUrl] = useState('');
+  // 반납: 지정 위치별 사진 → AI 점검 묶음 결과
+  const [returnShots, setReturnShots] = useState<Record<string, ReturnPhoto>>({});
+  const [shotBusy, setShotBusy]       = useState('');
+  const [setResult, setSetResult]     = useState<ReturnSetResult | null>(null);
+  const [inspectProgress, setInspectProgress] = useState<[number, number]>([0, 0]);
   const [aiHint, setAiHint]           = useState('');
   const [aiBusy, setAiBusy]           = useState<'' | 'draft' | 'scan' | 'list'>('');
   const [aiDraftModel, setAiDraftModel] = useState('');
-  const [inspection, setInspection]   = useState<ReturnInspection | null>(null);
   const [inspecting, setInspecting]   = useState(false);
 
   // Penalty / suspension state
@@ -490,17 +496,81 @@ ${names}` : names);
     }
   };
 
-  /** 반납 사진 사전 점검 */
-  const runInspection = async () => {
-    if (!returnPhotoUrl || !selectedApp) return;
-    setInspecting(true);
+  /** 지정 위치 사진 1장 촬영: 압축 → 촬영 시각·GPS 기록. 갤러리의 오래된 파일은 거절 */
+  const captureShot = async (cp: ReturnCheckpoint, file: File) => {
+    const ageMs = Date.now() - (file.lastModified || Date.now());
+    if (ageMs > 3 * 60_000) {
+      toast({ title: '현장에서 바로 찍은 사진만 받아요', body: '갤러리의 기존 사진은 사용할 수 없어요', tone: 'warning' });
+      return;
+    }
+    setShotBusy(cp.id);
+    setSetResult(null);
     try {
-      const res = await inspectReturnPhoto(returnPhotoUrl, selectedApp.facilityName);
-      setInspection(res);
-      if (res.model === 'offline') toast({ title: 'AI 미연결', body: '관리팀이 사진을 직접 확인해요', tone: 'info' });
+      let url: string;
+      try { url = await compressImage(file, 1024, 0.72); }
+      catch {
+        url = await new Promise<string>((res, rej) => {
+          const r = new FileReader(); r.onloadend = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(file);
+        });
+      }
+      let geo: ReturnPhoto['geo'] = null;
+      try { const fix = await locate(6000); geo = { ...fix, onCampus: isOnCampus(fix) }; } catch { geo = null; }
+      setReturnShots(prev => ({ ...prev, [cp.id]: { checkpointId: cp.id, label: cp.label, url, takenAt: new Date().toISOString(), geo } }));
+    } finally {
+      setShotBusy('');
+    }
+  };
+
+  /** 지정 위치 사진을 모두 찍은 뒤 AI 점검(기준 사진과 비교). 전부 통과해야 반납 완료 */
+  const runReturnInspection = async () => {
+    if (!selectedApp) return;
+    const cps = RETURN_CHECKPOINTS[selectedApp.facilityId];
+    const photos = cps.map(c => returnShots[c.id]).filter(Boolean) as ReturnPhoto[];
+    if (photos.length !== cps.length) return;
+    setInspecting(true);
+    setInspectProgress([0, photos.length]);
+    try {
+      const res = await inspectReturnSet(photos, selectedApp.facilityName, getFacilityReturnRefs(selectedApp.facilityId), (d, t) => setInspectProgress([d, t]));
+      setSetResult(res);
+      const next: Record<string, ReturnPhoto> = {};
+      res.photos.forEach(ph => { next[ph.checkpointId] = ph; });
+      setReturnShots(next);
+      if (res.review === 'ai-passed') toast({ title: 'AI 점검 통과', body: res.headline, tone: 'success' });
+      else if (res.review === 'ai-failed') toast({ title: '점검 미통과', body: `${res.failedLabels.join(', ')} 위치를 확인해 주세요`, tone: 'warning' });
+      else toast({ title: 'AI 미연결', body: '대관팀이 사진을 직접 확인해요', tone: 'info' });
     } finally {
       setInspecting(false);
     }
+  };
+
+  /** 반납 확정. 통과 → 반납완료(자동), 미통과·AI 미연결 → 반납대기(대관팀 확인) */
+  const finishReturn = (review: ReturnReview) => {
+    if (!selectedApp) return;
+    const cps = RETURN_CHECKPOINTS[selectedApp.facilityId];
+    const photos = cps.map(c => returnShots[c.id]).filter(Boolean) as ReturnPhoto[];
+    const now = new Date().toISOString();
+    const passed = review === 'ai-passed';
+    const updates: Partial<SportsApplication> = {
+      status: passed ? '반납완료' : '반납대기',
+      returnPhotos: photos,
+      returnPhotoUrl: photos[0]?.url,
+      returnRequestedAt: now,
+      returnReview: review,
+      returnReviewedAt: setResult?.reviewedAt ?? now,
+      returnAutoApproved: passed,
+      updatedAt: now,
+    };
+    updateSportsApplication(selectedApp.id, updates);
+    setApps(loadSportsApplications());
+    setSelectedApp(prev => prev ? { ...prev, ...updates } : null);
+    setReturnShots({});
+    setSetResult(null);
+    toast(passed
+      ? { title: '반납이 완료됐어요', body: 'AI 점검을 모두 통과해 바로 반납 처리됐어요', tone: 'success' }
+      : review === 'ai-failed'
+        ? { title: '반납 보류', body: '대관팀이 사진을 확인한 뒤 처리해요', tone: 'warning' }
+        : { title: '반납 신청이 접수됐어요', body: 'AI 미연결 — 대관팀 확인 후 반납이 완료돼요', tone: 'info' });
+    setScreen('appdetail');
   };
 
   // ── Submit ─────────────────────────────────────────────────────
@@ -898,117 +968,162 @@ ${names}` : names);
 
   // ── Screen: Return ────────────────────────────────────────────
   if (screen === 'return' && selectedApp) {
-    const handleReturnSubmit = () => {
-      updateSportsApplication(selectedApp.id, {
-        status: '반납대기',
-        returnPhotoUrl,
-        returnRequestedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+    const cps = RETURN_CHECKPOINTS[selectedApp.facilityId];
+    const refs = getFacilityReturnRefs(selectedApp.facilityId);
+    const taken = cps.filter(c => returnShots[c.id]).length;
+    const allTaken = taken === cps.length;
+    const review = setResult?.review;
+    const fmtT = (iso: string) => new Date(iso).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+    const retakeFailed = () => {
+      setReturnShots(prev => {
+        const next = { ...prev };
+        for (const [k, v] of Object.entries(next)) if (v.verdict && !v.verdict.ok) delete next[k];
+        return next;
       });
-      setApps(loadSportsApplications());
-      setSelectedApp(prev => prev ? { ...prev, status: '반납대기', returnPhotoUrl } : null);
-      setReturnPhotoUrl('');
-      toast({ title: '반납 신청이 접수됐어요', body: '관리팀 확인 후 반납이 완료돼요', tone: 'success' });
-      setScreen('appdetail');
+      setSetResult(null);
     };
+    const shotInput = (cp: ReturnCheckpoint) => (
+      <input
+        type="file" accept="image/*" capture="environment" className="hidden"
+        onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void captureShot(cp, f); }}
+      />
+    );
 
     return (
       <div className="app-container flex flex-col min-h-screen">
         <TopBar title="시설 반납" subtitle={selectedApp.facilityName} onBack={() => setScreen('appdetail')} />
-        <div className="flex-1 px-4 pt-4 space-y-3 pb-6">
+        <div className="flex-1 px-4 pt-4 space-y-3 pb-32">
           <Card className="animate-fade-up">
-            <h3 className="text-[15px] font-extrabold text-ink">시설 반납 사진 촬영</h3>
+            <h3 className="text-[15px] font-extrabold text-ink">지정 위치 {cps.length}곳에서 한 장씩</h3>
             <p className="mt-1.5 text-[13px] text-ink-3 leading-relaxed">
-              시설 이용 후 현재 상태를 사진으로 남겨주세요. 관리팀이 확인 후 반납을 승인해요.
+              대관팀이 정한 자리에서 찍으면 AI가 기준 사진과 비교해요. {cps.length}곳 모두 통과해야 반납이 완료돼요.
             </p>
+            <div className="mt-3 flex items-center gap-1.5 text-[12px] font-bold text-ink-2 flex-wrap">
+              <span className="px-2.5 h-7 inline-flex items-center rounded-full bg-surface-3">① 촬영 {taken}/{cps.length}</span>
+              <ChevronRight size={12} className="text-ink-4" />
+              <span className={`px-2.5 h-7 inline-flex items-center rounded-full ${setResult ? 'bg-surface-3' : 'bg-surface-2 text-ink-4'}`}>② AI 점검</span>
+              <ChevronRight size={12} className="text-ink-4" />
+              <span className={`px-2.5 h-7 inline-flex items-center rounded-full ${review === 'ai-passed' ? 'bg-emerald-50 text-emerald-700' : 'bg-surface-2 text-ink-4'}`}>③ 반납 완료</span>
+            </div>
             <div className="mt-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-amber-800 flex gap-2">
               <AlertTriangle size={15} className="shrink-0 mt-0.5" />
-              <span><strong>현장에서 카메라로 직접 촬영</strong>해야 해요. 갤러리의 기존 사진은 불러올 수 없어요.</span>
+              <span><strong>현장에서 카메라로 직접 촬영</strong>해요. 갤러리 사진은 받지 않고, 촬영 시각과 위치가 함께 기록돼요.</span>
             </div>
           </Card>
 
-          <Card className="animate-fade-up" style={{ animationDelay: '60ms' }}>
-            {returnPhotoUrl ? (
-              <div className="relative rounded-xl2 overflow-hidden">
-                <img src={returnPhotoUrl} alt="반납 현장 사진" className="w-full object-cover bg-surface-3" style={{ maxHeight: 300 }} />
-                <button
-                  onClick={() => { setReturnPhotoUrl(''); setInspection(null); }}
-                  aria-label="사진 다시 찍기"
-                  className="press absolute top-2 right-2 w-9 h-9 rounded-full bg-ink/70 text-white flex items-center justify-center"
-                ><X size={18} /></button>
-              </div>
-            ) : (
-              <label className="press flex flex-col items-center justify-center rounded-xl2 cursor-pointer py-10 border-2 border-dashed border-brand-200 bg-brand-50/40">
-                <span className="w-14 h-14 rounded-full bg-white text-brand-500 shadow-card flex items-center justify-center mb-3"><Camera size={26} /></span>
-                <span className="text-[14px] font-extrabold text-brand-600">카메라로 촬영하기</span>
-                <span className="mt-1 text-xs text-ink-4 text-center">갤러리 선택 불가 · 현장 촬영만 가능</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  className="hidden"
-                  onChange={async e => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    setInspection(null);
-                    try { setReturnPhotoUrl(await compressImage(file, 1280, 0.82)); }
-                    catch {
-                      const reader = new FileReader();
-                      reader.onloadend = () => setReturnPhotoUrl(reader.result as string);
-                      reader.readAsDataURL(file);
-                    }
-                  }}
-                />
-              </label>
-            )}
-          </Card>
-
-          {returnPhotoUrl && (
-            <Card className="animate-fade-up border-ai-from/15" style={{ animationDelay: '90ms', background: '#faf8ff' }}>
-              <div className="flex items-center gap-2">
-                <span className="w-9 h-9 rounded-xl ai-gradient text-white flex items-center justify-center shrink-0"><Sparkles size={16} /></span>
-                <div className="min-w-0 flex-1">
-                  <div className="text-[14px] font-extrabold text-ink">AI 반납 사전 점검</div>
-                  <div className="text-[11.5px] text-ink-3">제출 전에 쓰레기·훼손이 보이는지 미리 확인해요</div>
-                </div>
-              </div>
-              {!inspection ? (
-                <Button variant="ai" full className="mt-3" loading={inspecting} icon={<Sparkles size={15} />} onClick={runInspection}>
-                  {inspecting ? '사진을 점검하는 중…' : '사진 점검하기'}
-                </Button>
-              ) : inspection.model === 'offline' ? (
-                <div className="mt-3 flex items-start gap-2 bg-surface-2 rounded-xl px-3 py-2">
-                  <Badge color="#64748b" bg="#e2e8f0">AI 미연결</Badge>
-                  <p className="text-[13px] text-ink-2 min-w-0">{inspection.summary}</p>
-                </div>
-              ) : (
-                <div className="mt-3 space-y-2">
-                  <div className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-[13.5px] font-extrabold ${inspection.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
-                    {inspection.ok ? <Check size={15} /> : <AlertTriangle size={15} />}
-                    {!inspection.isFacilityPhoto ? '시설 사진이 아닌 것 같아요' : inspection.ok ? '반납 상태 양호' : '정리가 더 필요해 보여요'}
+          {cps.map((cp, i) => {
+            const shot = returnShots[cp.id];
+            const v = shot?.verdict;
+            const ref = refs[cp.id];
+            const busy = shotBusy === cp.id;
+            return (
+              <Card key={cp.id} className="animate-fade-up" style={{ animationDelay: `${60 + i * 40}ms` }}>
+                <div className="flex items-start gap-3">
+                  <span className={`w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-extrabold shrink-0 ${shot ? 'bg-brand-500 text-white' : 'bg-surface-3 text-ink-2'}`}>{i + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[14.5px] font-extrabold text-ink">{cp.label}</div>
+                    <div className="mt-0.5 text-[12px] text-ink-3 leading-snug">{cp.hint}</div>
+                    {ref && (
+                      <div className="mt-2 inline-flex items-center gap-2 rounded-lg bg-surface-2 pr-2.5 overflow-hidden">
+                        <img src={ref} alt={`${cp.label} 기준 사진`} className="w-16 h-11 object-cover" />
+                        <span className="text-[11.5px] font-bold text-ink-3">기준 사진 · 이 구도로</span>
+                      </div>
+                    )}
                   </div>
-                  <div>
-                    <div className="flex items-center justify-between text-[11.5px] font-bold text-ink-3"><span>청결도</span><span>{inspection.cleanliness}점</span></div>
-                    <div className="mt-1 h-2 rounded-full bg-surface-3 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${inspection.cleanliness}%`, background: inspection.cleanliness >= 60 ? '#059669' : '#d97706' }} /></div>
-                  </div>
-                  <p className="text-[13px] text-ink-2 leading-relaxed">{inspection.summary}</p>
-                  {inspection.issues.length > 0 && (
-                    <ul className="space-y-1">
-                      {inspection.issues.map(x => <li key={x} className="flex items-start gap-2 text-[12.5px] text-amber-800"><span className="mt-[6px] w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />{x}</li>)}
-                    </ul>
+                  {v && (
+                    <Badge size="xs" color={v.ok ? '#059669' : '#dc2626'} bg={v.ok ? '#d1fae5' : '#fee2e2'} icon={v.ok ? <Check size={10} /> : <AlertTriangle size={10} />}>
+                      {v.ok ? '통과' : '미통과'}
+                    </Badge>
                   )}
-                  {!inspection.ok && inspection.isFacilityPhoto && <p className="text-[11.5px] text-ink-4">정리한 뒤 다시 찍으면 제재를 피할 수 있어요. 그대로 제출해도 돼요.</p>}
                 </div>
-              )}
+
+                {shot ? (
+                  <div className="mt-3">
+                    <div className="relative rounded-xl2 overflow-hidden">
+                      <img src={shot.url} alt={`${cp.label} 반납 사진`} className="w-full object-cover bg-surface-3" style={{ maxHeight: 220 }} />
+                      <label aria-label={`${cp.label} 다시 찍기`} className="press absolute top-2 right-2 h-9 px-3 rounded-full bg-ink/70 text-white text-[12.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                        <RotateCcw size={14} /> 다시 찍기
+                        {shotInput(cp)}
+                      </label>
+                    </div>
+                    <div className="mt-2 flex items-center gap-3 text-[11.5px] font-semibold text-ink-3 flex-wrap">
+                      <span className="inline-flex items-center gap-1"><Clock size={12} />촬영 {fmtT(shot.takenAt)}</span>
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin size={12} />
+                        {shot.geo ? (shot.geo.onCampus ? `교내 위치 확인 ±${shot.geo.accuracy}m` : `교외 위치 ±${shot.geo.accuracy}m`) : '위치 미기록'}
+                      </span>
+                    </div>
+                    {v && (
+                      <div className={`mt-2 rounded-xl px-3 py-2.5 ${v.ok ? 'bg-emerald-50' : 'bg-red-50'}`}>
+                        <div className="flex items-center justify-between text-[11.5px] font-bold text-ink-3">
+                          <span>{!v.isFacilityPhoto ? '시설 사진이 아닌 것 같아요' : !v.matchesReference ? '기준 사진과 다른 자리예요' : v.damage ? '시설 훼손 의심' : v.ok ? '기준 사진과 같은 상태' : '정리가 더 필요해요'}</span>
+                          <span>청결도 {v.cleanliness}점</span>
+                        </div>
+                        <p className="mt-1 text-[12.5px] text-ink-2 leading-relaxed">{v.summary}</p>
+                        {v.issues.length > 0 && (
+                          <ul className="mt-1 space-y-0.5">
+                            {v.issues.map(x => <li key={x} className="flex items-start gap-2 text-[12px] text-red-800"><span className="mt-[6px] w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" />{x}</li>)}
+                          </ul>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <label className={`press mt-3 flex items-center justify-center gap-2 rounded-xl2 cursor-pointer h-14 border-2 border-dashed ${busy ? 'border-line text-ink-4' : 'border-brand-200 bg-brand-50/40 text-brand-600'}`}>
+                    <Camera size={18} />
+                    <span className="text-[14px] font-extrabold">{busy ? '사진 처리 중…' : '카메라로 촬영'}</span>
+                    {!busy && shotInput(cp)}
+                  </label>
+                )}
+              </Card>
+            );
+          })}
+
+          {setResult && (
+            <Card
+              className="animate-fade-up"
+              style={{ background: review === 'ai-passed' ? '#ecfdf5' : review === 'ai-failed' ? '#fef2f2' : '#f8fafc' }}
+            >
+              <div className="flex items-start gap-2.5">
+                <span className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 ${review === 'ai-passed' ? 'bg-emerald-600' : review === 'ai-failed' ? 'bg-red-600' : 'bg-slate-500'}`}>
+                  {review === 'ai-passed' ? <ShieldCheck size={18} /> : <AlertTriangle size={18} />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[14px] font-extrabold text-ink">
+                    {review === 'ai-passed' ? 'AI 점검 통과' : review === 'ai-failed' ? `AI 점검 미통과 · ${setResult.failedLabels.length}곳` : 'AI 미연결'}
+                  </div>
+                  <p className="mt-0.5 text-[12.5px] text-ink-2 leading-relaxed">{setResult.headline}</p>
+                  {review === 'ai-failed' && (
+                    <p className="mt-1.5 text-[11.5px] text-ink-4">정리한 뒤 미통과 위치만 다시 찍으면 다시 점검해요. 그대로 제출하면 반납이 보류되고 대관팀이 확인하며, 훼손·방치가 확인되면 제재가 누적돼요.</p>
+                  )}
+                </div>
+              </div>
             </Card>
           )}
         </div>
 
-        {returnPhotoUrl && (
-          <div className="sticky bottom-0 px-4 pt-3 bg-white/92 backdrop-blur-md border-t border-line safe-bottom">
-            <Button size="lg" full color="#7c3aed" icon={<Camera size={18} />} onClick={handleReturnSubmit}>반납 신청하기</Button>
-          </div>
-        )}
+        <div className="sticky bottom-0 px-4 pt-3 pb-3 bg-white/92 backdrop-blur-md border-t border-line safe-bottom space-y-2">
+          {!setResult && (
+            <Button
+              size="lg" full variant="ai" disabled={!allTaken || inspecting || !!shotBusy} loading={inspecting}
+              icon={<Sparkles size={18} />} onClick={runReturnInspection}
+            >
+              {inspecting ? `AI 점검 중 ${inspectProgress[0]}/${inspectProgress[1]}` : allTaken ? `AI 점검 받기 (${cps.length}곳)` : `사진 ${cps.length - taken}장 더 필요`}
+            </Button>
+          )}
+          {review === 'ai-passed' && (
+            <Button size="lg" full color="#059669" icon={<ShieldCheck size={18} />} onClick={() => finishReturn('ai-passed')}>반납 완료</Button>
+          )}
+          {review === 'ai-failed' && (
+            <div className="grid grid-cols-2 gap-2">
+              <Button size="lg" variant="secondary" icon={<RotateCcw size={16} />} onClick={retakeFailed}>정리 후 다시 촬영</Button>
+              <Button size="lg" color="#7c3aed" icon={<Users size={16} />} onClick={() => finishReturn('ai-failed')}>대관팀 확인 요청</Button>
+            </div>
+          )}
+          {review === 'ai-unavailable' && (
+            <Button size="lg" full color="#7c3aed" icon={<Users size={18} />} onClick={() => finishReturn('ai-unavailable')}>대관팀 확인 요청</Button>
+          )}
+        </div>
       </div>
     );
   }
@@ -1074,15 +1189,39 @@ ${names}` : names);
 
           {returned && (
             <Card className="animate-fade-up" style={{ animationDelay: '80ms' }}>
-              <p className="text-[13.5px] font-extrabold text-ink mb-2">반납 사진</p>
-              {selectedApp.returnPhotoUrl && (
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-[13.5px] font-extrabold text-ink">반납 사진</p>
+                {selectedApp.returnReview && (
+                  <Badge size="xs"
+                    color={selectedApp.returnReview === 'ai-passed' ? '#059669' : selectedApp.returnReview === 'ai-failed' ? '#dc2626' : '#64748b'}
+                    bg={selectedApp.returnReview === 'ai-passed' ? '#d1fae5' : selectedApp.returnReview === 'ai-failed' ? '#fee2e2' : '#e2e8f0'}
+                    icon={<Sparkles size={10} />}>
+                    {selectedApp.returnReview === 'ai-passed' ? 'AI 점검 통과' : selectedApp.returnReview === 'ai-failed' ? 'AI 점검 미통과' : 'AI 미연결'}
+                  </Badge>
+                )}
+              </div>
+              {selectedApp.returnPhotos && selectedApp.returnPhotos.length > 0 ? (
+                <div className="grid grid-cols-2 gap-2 mb-2.5">
+                  {selectedApp.returnPhotos.map(ph => (
+                    <div key={ph.checkpointId} className="relative rounded-xl overflow-hidden bg-surface-3">
+                      <img src={ph.url} alt={`${ph.label} 반납 사진`} className="w-full h-24 object-cover" />
+                      <span className="absolute left-1.5 bottom-1.5 inline-flex items-center gap-1 h-6 px-2 rounded-full bg-ink/70 text-white text-[11px] font-bold">
+                        {ph.verdict && <span className={`w-1.5 h-1.5 rounded-full ${ph.verdict.ok ? 'bg-emerald-400' : 'bg-red-400'}`} />}
+                        {ph.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : selectedApp.returnPhotoUrl ? (
                 <img src={selectedApp.returnPhotoUrl} alt="반납 현장 사진" className="w-full rounded-xl object-cover mb-2.5 bg-surface-3" style={{ maxHeight: 200 }} />
-              )}
+              ) : null}
               <div
                 className="text-[12.5px] font-bold px-3 py-2.5 rounded-xl text-center"
                 style={{ background: STATUS_CFG[selectedApp.status].bg, color: STATUS_CFG[selectedApp.status].color }}
               >
-                {selectedApp.status === '반납대기' ? '반납 승인 대기 중' : '반납 완료'}
+                {selectedApp.status === '반납완료'
+                  ? (selectedApp.returnAutoApproved ? 'AI 점검 통과 · 반납 완료' : '반납 완료')
+                  : selectedApp.returnReview === 'ai-failed' ? '반납 보류 · 대관팀 확인 중' : '대관팀 확인 대기 중'}
               </div>
             </Card>
           )}
@@ -1141,7 +1280,12 @@ ${names}` : names);
                           <Badge className="mt-2" color="#059669" bg="#d1fae5" icon={<PenLine size={11} />}>서명 후 출력 가능</Badge>
                         )}
                         {app.status === '반납대기' && (
-                          <Badge className="mt-2" color="#7c3aed" bg="#f5f3ff" icon={<Clock size={11} />}>반납 승인 대기중</Badge>
+                          app.returnReview === 'ai-failed'
+                            ? <Badge className="mt-2" color="#dc2626" bg="#fee2e2" icon={<AlertTriangle size={11} />}>반납 보류 · 대관팀 확인</Badge>
+                            : <Badge className="mt-2" color="#7c3aed" bg="#f5f3ff" icon={<Clock size={11} />}>대관팀 확인 대기중</Badge>
+                        )}
+                        {app.status === '반납완료' && app.returnAutoApproved && (
+                          <Badge className="mt-2" color="#059669" bg="#d1fae5" icon={<ShieldCheck size={11} />}>AI 점검 통과</Badge>
                         )}
                       </div>
                       <ChevronRight size={18} className="text-ink-4 shrink-0 self-center" />

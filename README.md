@@ -43,17 +43,30 @@ npm run dev        # http://localhost:5173
 |---|---|---|
 | `VITE_SUPABASE_URL` | 선택 | Supabase 프로젝트 URL. 비우면 localStorage 단독 모드 |
 | `VITE_SUPABASE_ANON_KEY` | 선택 | Supabase anon 키 |
-| `VITE_AI_PROXY_URL` | 선택 | AI 프록시 주소. 비우면 `${VITE_SUPABASE_URL}/functions/v1/ai-proxy` 를 자동 사용 |
-| `VITE_GEMINI_API_KEY` | 데모 전용 | 프록시 없이 브라우저에서 Gemini 직접 호출. **번들에 노출되므로 배포 환경변수에는 넣지 말 것** |
+| `GEMINI_API_KEY` | AI 사용 시 | 서버 키(VITE_ 없음 → 번들 미포함). 로컬은 `.env.local`, 배포는 Cloudflare Pages Secret |
+| `VITE_AI_PROXY_URL` | 선택 | AI 프록시 주소. 비우면 Supabase URL 이 있을 때 `${VITE_SUPABASE_URL}/functions/v1/ai-proxy`, 없으면 같은 origin 의 `/api/ai-proxy` |
+| `VITE_GEMINI_API_KEY` | 비상용 | 프록시 없이 브라우저에서 Gemini 직접 호출. **번들에 노출되므로 배포 환경변수에는 넣지 말 것** |
 | `VITE_GEMINI_MODEL` | 선택 | 생성 모델 (기본 `gemini-2.5-flash`) |
 
 AI 연결 모드(`edge` / `direct` / `off`)와 동기화 상태는 `/dev` → 현황 탭에서 확인할 수 있습니다.
 
-## 백엔드 설정 (Supabase)
+## AI 프록시 (Cloudflare Pages Functions, 기본)
+
+`functions/api/ai-proxy.ts` 가 배포 사이트의 `/api/ai-proxy` 로 서빙되고, 브라우저는 이 주소로만 Gemini 를 호출합니다. 키는 서버에만 있습니다.
+
+1. Cloudflare → **Workers & Pages → 프로젝트 → Settings → Variables and Secrets → Add**
+   이름 `GEMINI_API_KEY`, 값에 Gemini 키, **Encrypt(Secret)** 선택, Production 과 Preview 모두 저장.
+2. `main` 에 push 하면 자동 재배포됩니다. (Secret 을 나중에 추가했다면 Deployments 에서 Retry deployment 한 번)
+3. 로컬은 `.env.local` 에 같은 이름 `GEMINI_API_KEY=...` 을 넣으면 `npm run dev` / `npm run preview` 가 같은 핸들러를 `/api/ai-proxy` 에 붙입니다.
+4. 확인: `/dev` → 현황 → AI 연결이 "서버 프록시"이고 사진 신고가 AI 결과를 돌려주면 끝. 키가 없으면 503 → 앱은 규칙 기반 폴백으로 동작합니다.
+
+`public/_routes.json` 이 함수 호출을 `/api/*` 로 한정하므로 정적 자산은 함수를 거치지 않습니다.
+
+## 백엔드 설정 (Supabase, 선택)
 
 1. [Supabase](https://supabase.com)에서 새 프로젝트를 만들고 **Project Settings → API**에서 URL과 anon 키를 복사합니다.
 2. **SQL Editor**에 `supabase/schema.sql` 전체를 붙여 넣고 실행합니다. (`documents` 테이블 + RLS 데모 정책 + Realtime 발행 + `report-images` 스토리지)
-3. Gemini 키를 Edge Function 시크릿으로 등록합니다.
+3. (Cloudflare 프록시 대신 Supabase Edge Function 으로 AI 를 돌릴 때만) Gemini 키를 Edge Function 시크릿으로 등록합니다. Supabase URL 이 설정되면 앱은 이 프록시를 우선 사용합니다.
    ```bash
    supabase login && supabase link --project-ref <project-ref>
    supabase secrets set GEMINI_API_KEY=<your-gemini-key>
@@ -85,7 +98,7 @@ suwon-facility-app/
 ├── public/                 # 로고·캠퍼스 지도·OG 이미지·PWA 아이콘
 ├── supabase/
 │   ├── schema.sql          # documents 테이블 · RLS · Realtime · Storage
-│   └── functions/ai-proxy/ # Gemini 프록시 Edge Function (키를 서버에만 보관)
+│   └── functions/ai-proxy/ # Gemini 프록시 Edge Function (Supabase 를 쓸 때의 대안)
 └── src/
     ├── App.tsx             # 라우터 (/, /user, /midadmin, /admin, /dev)
     ├── apps/

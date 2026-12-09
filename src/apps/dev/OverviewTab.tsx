@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Bell, CalendarDays, Cloud, Cpu, FileWarning, Inbox, Megaphone, MonitorSmartphone } from 'lucide-react';
 import { Button, Card, SectionTitle, StatTile } from '../../components/ui';
-import { aiMode, aiModelName } from '../../ai';
+import { aiMode, aiModelName, aiProxyUrl } from '../../ai';
 import {
   getSyncState, isCloudEnabled, loadAnnouncements, loadReports, loadSportsApplications, onSyncStateChange,
 } from '../../data/store';
@@ -61,9 +61,9 @@ export default function OverviewTab() {
 
   const mode = aiMode();
   const ai = {
-    edge:   { status: 'Edge Function', tone: 'ok' as Tone, detail: `Supabase ai-proxy 경유 · 모델 ${aiModelName()}` },
+    edge:   { status: '서버 프록시', tone: 'ok' as Tone, detail: `${aiProxyUrl()} 경유(키는 서버에만) · 모델 ${aiModelName()}` },
     direct: { status: '브라우저 직접 호출', tone: 'warn' as Tone, detail: `VITE_GEMINI_API_KEY 사용(데모 전용) · 모델 ${aiModelName()}` },
-    off:    { status: '미연결', tone: 'off' as Tone, detail: '환경변수 없음 · 사진 분석은 규칙 기반 추정(offline-heuristic)으로 동작' },
+    off:    { status: '미연결', tone: 'off' as Tone, detail: '프록시에 키가 없음 · 사진 분석은 규칙 기반 추정(offline-heuristic)으로 동작' },
   }[mode];
 
   const syncCfg = {

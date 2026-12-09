@@ -169,9 +169,44 @@ export interface SportsApplication {
   appliedAt: string;
   updatedAt: string;
   signatureDataUrl?: string;
+  /** 반납 사진 대표 1장(구버전 호환). 새 흐름에서는 returnPhotos[0].url 과 같다 */
   returnPhotoUrl?: string;
   returnRequestedAt?: string;
   participantIds?: string[];
+  /** 지정 위치 반납 사진(위치마다 1장) */
+  returnPhotos?: ReturnPhoto[];
+  /** 반납 AI 점검 결과: 통과(자동 반납 완료) / 미통과(대관팀 확인) / AI 미연결(대관팀 확인) */
+  returnReview?: ReturnReview;
+  returnReviewedAt?: string;
+  /** AI 통과로 대관팀 확인 없이 반납 완료된 건 */
+  returnAutoApproved?: boolean;
+}
+
+export type ReturnReview = 'ai-passed' | 'ai-failed' | 'ai-unavailable';
+
+/** 반납 사진 1장의 AI 판정(저장용 요약) */
+export interface ReturnPhotoVerdict {
+  ok: boolean;
+  cleanliness: number;
+  damage: boolean;
+  issues: string[];
+  summary: string;
+  suggestedPenalty: PenaltyReason | null;
+  confidence: number;
+  isFacilityPhoto: boolean;
+  /** 기준 사진과 같은 위치에서 찍은 것으로 보이는가(기준 사진이 없으면 true) */
+  matchesReference: boolean;
+  model: string;
+}
+
+export interface ReturnPhoto {
+  checkpointId: string;
+  label: string;
+  url: string;
+  takenAt: string;
+  /** 촬영 시 측위. 거부·실패면 null */
+  geo: (GeoFix & { onCampus: boolean }) | null;
+  verdict?: ReturnPhotoVerdict;
 }
 
 // ── Penalty & Suspension ──────────────────────────────────────────
