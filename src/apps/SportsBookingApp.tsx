@@ -5,11 +5,11 @@
 import { useState, useEffect, useRef, useCallback, type ReactNode } from 'react';
 import {
   AlertTriangle, Calendar as CalendarIcon, Camera, Check, ChevronLeft, ChevronRight, Clock, Eraser, FileText,
-  Inbox, PenLine, Plus, Printer, ShieldAlert, X, Sparkles, ScanLine, Users, MapPin, RotateCcw, ShieldCheck,
+  Inbox, PenLine, Plus, Printer, ShieldAlert, Sparkles, ScanLine, Users, MapPin, RotateCcw, ShieldCheck,
 } from 'lucide-react';
 import { Badge, Button, Card, Chip, EmptyState, Field, IconButton, Input, SectionTitle, Textarea, TopBar } from '../components/ui';
 import { loadSportsApplications, addSportsApplication, updateSportsApplication, getUserPenalties, isUserSuspended, onStoreChange } from '../data/store';
-import { SPORTS_FACILITIES, FACILITY_MIN_PARTICIPANTS, VALID_USER_IDS, RETURN_CHECKPOINTS, type ReturnCheckpoint } from '../data/sportsData';
+import { SPORTS_FACILITIES, FACILITY_MIN_PARTICIPANTS, RETURN_CHECKPOINTS, type ReturnCheckpoint } from '../data/sportsData';
 import { getFacilityReturnRefs } from '../data/returnRefs';
 import { locate } from '../lib/geolocate';
 import { isOnCampus } from '../data/geo';
@@ -19,7 +19,11 @@ import { aiAvailable, compressImage, draftRentalApplication, extractRentalFormFr
 import type { SportsApplication, SportsFacilityId, Penalty, SportsAppStatus, ReturnPhoto, ReturnReview } from '../data/types';
 
 type Screen = 'calendar' | 'apply' | 'myapps' | 'appdetail' | 'sign' | 'return' | 'penalties';
-type PStatus = 'valid' | 'invalid' | 'empty';
+/** 참가자 한 명: 학번 + 이름. 포털 계정 조회 없이 최소 인원만큼 적는다 */
+type Participant = { no: string; name: string };
+const STUDENT_NO = /^\d{6,10}$/;
+const emptyParticipant = (): Participant => ({ no: '', name: '' });
+const participantOk = (p: Participant) => STUDENT_NO.test(p.no) && p.name.trim().length > 0;
 
 const PRIMARY = '#1a56db';
 
@@ -340,8 +344,7 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
   // Penalty / suspension state
   const [isSuspended, setIsSuspended] = useState(() => isUserSuspended(userName));
   const [userPenalties, setUserPenalties] = useState<Penalty[]>(() => getUserPenalties(userName));
-  const [participants, setParticipants] = useState<string[]>([]);
-  const [participantStatuses, setParticipantStatuses] = useState<PStatus[]>([]);
+  const [participants, setParticipants] = useState<Participant[]>([]);
 
   const today = localYmd();
 
@@ -361,10 +364,9 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
   const selectFacility = (id: SportsFacilityId | '') => {
     setFFacility(id);
     setFError('');
-    if (!id) { setParticipants([]); setParticipantStatuses([]); return; }
+    if (!id) { setParticipants([]); return; }
     const min = FACILITY_MIN_PARTICIPANTS[id] ?? 1;
-    setParticipants(Array.from({ length: min }, (_, i) => (i === 0 ? userName : '')));
-    setParticipantStatuses(Array.from({ length: min }, (_, i) => (i === 0 ? 'valid' : 'empty')));
+    setParticipants(Array.from({ length: min }, () => emptyParticipant()));
   };
 
   const myApps = apps.filter(a => a.applicantId === userName);
@@ -379,15 +381,14 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
   };
 
   // ── Participant change handler ─────────────────────────────────
-  const handleParticipantChange = (idx: number, val: string) => {
-    const newP = [...participants];
-    newP[idx] = val.trim();
-    setParticipants(newP);
-    const newS = [...participantStatuses];
-    if (!val.trim()) newS[idx] = 'empty';
-    else if (VALID_USER_IDS.has(val.trim())) newS[idx] = 'valid';
-    else newS[idx] = 'invalid';
-    setParticipantStatuses(newS);
+  const handleParticipantChange = (idx: number, field: keyof Participant, val: string) => {
+    setParticipants(prev => {
+      const next = [...prev];
+      const cur = next[idx] ?? emptyParticipant();
+      next[idx] = field === 'no' ? { ...cur, no: val.replace(/\D/g, '').slice(0, 10) } : { ...cur, name: val.slice(0, 20) };
+      return next;
+    });
+    setFError('');
   };
 
   // ── Open apply pre-filled with date ──────────────────────────
@@ -404,7 +405,7 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
   };
 
   // Computed values for apply screen
-  const allParticipantsValid = !fFacility || participants.every((_, i) => participantStatuses[i] === 'valid');
+  const allParticipantsValid = !fFacility || participants.every(participantOk);
   const minParticipants = fFacility ? (FACILITY_MIN_PARTICIPANTS[fFacility] ?? 1) : 0;
 
   // ── AI 도우미 ──────────────────────────────────────────────────
@@ -425,24 +426,29 @@ export default function SportsBookingApp({ onBack, userName }: { onBack: () => v
     }
   };
 
-  /** 추출된 참가자 목록을 입력칸(2번째부터)과 비고에 반영 */
-  const applyParticipants = (list: { name: string; id: string }[], base?: { p: string[]; s: PStatus[] }) => {
-    const ids = [...new Set(list.map(p => p.id.trim()).filter(Boolean))];
+  /** 추출된 참가자 목록(이름·학번)을 빈 입력칸부터 차례로 채우고 비고에도 적는다 */
+  const applyParticipants = (list: { name: string; id: string }[], base?: Participant[]) => {
+    const seen = new Set<string>();
+    const rows: Participant[] = [];
+    for (const p of list) {
+      const no = p.id.replace(/\D/g, '').slice(0, 10);
+      const key = no || p.name.trim();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      rows.push({ no, name: p.name.trim().slice(0, 20) });
+    }
     let filled = 0;
-    const newP = [...(base?.p ?? participants)];
-    const newS = [...(base?.s ?? participantStatuses)];
-    for (const id of ids) {
-      const slot = newP.findIndex((v, i) => i > 0 && !v);
+    const newP = [...(base ?? participants)];
+    for (const row of rows) {
+      const slot = newP.findIndex(v => !v.no && !v.name);
       if (slot < 0) break;
-      newP[slot] = id;
-      newS[slot] = VALID_USER_IDS.has(id) ? 'valid' : 'invalid';
+      newP[slot] = row;
       filled++;
     }
-    if (filled) { setParticipants(newP); setParticipantStatuses(newS); }
-    const names = list.filter(p => p.name).map(p => `${p.name}${p.id ? `(${p.id})` : ''}`).join(', ');
-    if (names) setFNotes(prev => prev.trim() ? `${prev.trim()}
-${names}` : names);
-    return { filled, unknown: ids.filter(id => !VALID_USER_IDS.has(id)).length };
+    if (filled) setParticipants(newP);
+    const names = rows.filter(p => p.name).map(p => `${p.name}${p.no ? `(${p.no})` : ''}`).join(', ');
+    if (names) setFNotes(prev => prev.trim() ? `${prev.trim()}\n${names}` : names);
+    return { filled, total: rows.length };
   };
 
   /** 종이 신청서 사진 → 폼 전체 */
@@ -456,11 +462,11 @@ ${names}` : names);
       const ex = await extractRentalFormFromImage(await compressImage(file, 1600, 0.85));
       if (!ex || !ex.rawText) { toast({ title: '글자를 읽지 못했어요', body: '더 밝고 선명하게 찍어 다시 시도해 주세요', tone: 'danger' }); return; }
       const fac = matchFacility(ex.facilityHint);
-      let base: { p: string[]; s: PStatus[] } | undefined;
+      let base: Participant[] | undefined;
       if (fac && fac.id !== fFacility) {
         selectFacility(fac.id);
         const min = FACILITY_MIN_PARTICIPANTS[fac.id] ?? 1;
-        base = { p: Array.from({ length: min }, (_, i) => (i === 0 ? userName : '')), s: Array.from({ length: min }, (_, i) => (i === 0 ? 'valid' : 'empty')) };
+        base = Array.from({ length: min }, () => emptyParticipant());
       }
       if (ex.teamName) setFTeamName(ex.teamName);
       if (ex.phone) handlePhone(ex.phone);
@@ -489,8 +495,8 @@ ${names}` : names);
     try {
       const ex = await extractParticipantsFromImage(await compressImage(file, 1600, 0.85));
       if (!ex || ex.participants.length === 0) { toast({ title: '명단을 읽지 못했어요', body: '이름과 학번이 잘 보이게 찍어 주세요', tone: 'danger' }); return; }
-      const { filled, unknown } = applyParticipants(ex.participants);
-      toast({ title: `${ex.participants.length}명을 읽었어요`, body: `${filled}명 입력${unknown ? ` · 미등록 아이디 ${unknown}명` : ''} · 비고에 이름을 적었어요`, tone: 'ai' });
+      const { filled, total } = applyParticipants(ex.participants);
+      toast({ title: `${total}명을 읽었어요`, body: `${filled}명을 입력칸에 채우고 비고에 이름을 적었어요`, tone: 'ai' });
     } finally {
       setAiBusy('');
     }
@@ -580,7 +586,7 @@ ${names}` : names);
       return;
     }
     if (!allParticipantsValid) {
-      setFError('모든 참가자 아이디를 올바르게 입력해주세요.');
+      setFError(`참가자 ${minParticipants}명의 학번(숫자 6~10자리)과 이름을 모두 적어 주세요.`);
       return;
     }
     if (!fFacility || !fTeamName || !fPhone || !fRentalDate || !fStartTime || !fEndTime || !fEventName || !fReason || !fDept || !fCount) {
@@ -609,9 +615,9 @@ ${names}` : names);
       setFError(`이 시설은 최소 ${minParticipants}명 이상이어야 해요.`);
       return;
     }
-    const idSet = new Set(participants.map(p => p.trim()).filter(Boolean));
-    if (idSet.size !== participants.filter(p => p.trim()).length) {
-      setFError('같은 참가자 아이디가 두 번 들어갔어요.');
+    const noSet = new Set(participants.map(p => p.no));
+    if (noSet.size !== participants.length) {
+      setFError('같은 학번이 두 번 들어갔어요.');
       return;
     }
     const s0 = timeToMin(fStartTime), e0 = timeToMin(fEndTime);
@@ -640,7 +646,8 @@ ${names}` : names);
       department: fDept,
       participantCount: cnt,
       participantNotes: fNotes,
-      participantIds: [...participants],
+      participantIds: participants.map(p => p.no),
+      participants: participants.map(p => ({ studentNo: p.no, name: p.name.trim() })),
       status: '대기',
       appliedAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -873,34 +880,45 @@ ${names}` : names);
           </Field>
 
           {fFacility && (
-            <Group label={`참가자 아이디 입력 (최소 ${minParticipants}명)`} required hint="등록된 수원대학교 포털 아이디를 입력하세요.">
+            <Group label={`참가자 입력 (최소 ${minParticipants}명)`} required hint="참가자의 학번과 이름을 적어 주세요. 1번은 신청자입니다.">
               <div className="space-y-2">
                 {Array.from({ length: minParticipants }, (_, i) => {
-                  const status = participantStatuses[i] ?? 'empty';
-                  const val = participants[i] ?? '';
-                  const isFirst = i === 0;
+                  const p = participants[i] ?? emptyParticipant();
+                  const touched = p.no.length > 0 || p.name.trim().length > 0;
+                  const noBad = p.no.length > 0 && !STUDENT_NO.test(p.no);
+                  const nameMissing = touched && p.name.trim().length === 0;
+                  const ok = participantOk(p);
                   return (
                     <div key={i}>
                       <div className="flex items-center gap-2">
                         <span className="w-6 h-6 rounded-full bg-surface-3 text-ink-4 text-[11px] font-extrabold flex items-center justify-center shrink-0">{i + 1}</span>
-                        <div className="flex-1 relative">
+                        <Input
+                          inputMode="numeric"
+                          autoComplete="off"
+                          placeholder={i === 0 ? '신청자 학번' : '학번'}
+                          value={p.no}
+                          onChange={e => handleParticipantChange(i, 'no', e.target.value)}
+                          aria-label={`${i + 1}번 참가자 학번`}
+                          aria-invalid={noBad}
+                          className={`flex-[3] min-w-0 ${noBad ? '!border-danger' : ok ? '!border-ok' : ''}`}
+                        />
+                        <div className="flex-[2] min-w-0 relative">
                           <Input
-                            placeholder={isFirst ? '신청자 (자동입력)' : '참가자 학번/아이디'}
-                            value={val}
-                            disabled={isFirst}
-                            onChange={e => handleParticipantChange(i, e.target.value)}
-                            aria-invalid={status === 'invalid'}
-                            className={`pr-10 ${status === 'valid' && !isFirst ? '!border-ok' : status === 'invalid' ? '!border-danger' : ''}`}
+                            autoComplete="off"
+                            placeholder={i === 0 ? '신청자 이름' : '이름'}
+                            value={p.name}
+                            onChange={e => handleParticipantChange(i, 'name', e.target.value)}
+                            aria-label={`${i + 1}번 참가자 이름`}
+                            aria-invalid={nameMissing}
+                            className={`${ok ? 'pr-9 !border-ok' : nameMissing ? '!border-danger' : ''}`}
                           />
-                          {status === 'valid' && !isFirst && (
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-emerald-100 text-ok flex items-center justify-center"><Check size={14} /></span>
-                          )}
-                          {status === 'invalid' && (
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-red-100 text-danger flex items-center justify-center"><X size={14} /></span>
+                          {ok && (
+                            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-emerald-100 text-ok flex items-center justify-center"><Check size={14} /></span>
                           )}
                         </div>
                       </div>
-                      {status === 'invalid' && <p className="text-xs mt-1 ml-8 text-danger font-semibold">알 수 없는 계정이에요</p>}
+                      {noBad && <p className="text-xs mt-1 ml-8 text-danger font-semibold">학번은 숫자 6~10자리예요</p>}
+                      {!noBad && nameMissing && <p className="text-xs mt-1 ml-8 text-danger font-semibold">이름을 적어 주세요</p>}
                     </div>
                   );
                 })}

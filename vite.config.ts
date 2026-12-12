@@ -50,7 +50,7 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: 'auto',
-        includeAssets: ['favicon.svg', 'logo-light.jpg', 'logo-dark.jpg', 'campus-map.jpg'],
+        includeAssets: ['favicon.ico', 'favicon-32.png', 'favicon-16.png', 'apple-touch-icon.png', 'logo-light.jpg', 'logo-dark.jpg', 'campus-map.jpg'],
         manifest: {
           name: '수원대학교 시설관리',
           short_name: '수원대 시설',
@@ -61,11 +61,12 @@ export default defineConfig(({ mode }) => {
           background_color: '#ffffff',
           theme_color: '#003670',
           icons: [
-            { src: '/og-icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-            { src: '/og-icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+            { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
           shortcuts: [
-            { name: '사진으로 신고', short_name: '신고', url: '/user?quick=report', icons: [{ src: '/og-icon-512.png', sizes: '512x512' }] },
+            { name: '사진으로 신고', short_name: '신고', url: '/user?quick=report', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
           ],
         },
         workbox: {

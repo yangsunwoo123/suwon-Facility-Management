@@ -173,6 +173,8 @@ export interface SportsApplication {
   returnPhotoUrl?: string;
   returnRequestedAt?: string;
   participantIds?: string[];
+  /** 참가자 학번·이름 (최소 인원만큼 직접 입력) */
+  participants?: { studentNo: string; name: string }[];
   /** 지정 위치 반납 사진(위치마다 1장) */
   returnPhotos?: ReturnPhoto[];
   /** 반납 AI 점검 결과: 통과(자동 반납 완료) / 미통과(대관팀 확인) / AI 미연결(대관팀 확인) */

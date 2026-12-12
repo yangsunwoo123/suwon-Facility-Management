@@ -49,7 +49,7 @@ export async function notify(title: string, body?: string, opts: { tone?: ToastP
   if (notifySupported() && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
     try {
       const reg = await navigator.serviceWorker?.getRegistration();
-      const options: NotificationOptions = { body, icon: '/og-icon-512.png', badge: '/og-icon-512.png', tag: opts.tag, data: { url: opts.url } };
+      const options: NotificationOptions = { body, icon: '/icon-192.png', badge: '/icon-192.png', tag: opts.tag, data: { url: opts.url } };
       if (reg) { await reg.showNotification(title, options); return; }
       new Notification(title, options);
       return;
