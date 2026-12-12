@@ -478,7 +478,7 @@ AI 주간 리포트는 버튼 하나로 이번 주 통계와 다음 주 점검 �
   <div class="row" style="gap:36px;align-items:flex-start">
     <div class="rsteps">
       <div class="rstep"><div class="rh"><span class="n">1</span>캘린더 예약</div><div class="phone sm"><img src="assets/img/s-rental-cal.png" alt="대관 캘린더 화면"></div><div class="cap">30분 슬롯 · 다른 팀 예약 현황 공개</div></div>
-      <div class="rstep"><div class="rh"><span class="n">2</span>모바일 서명</div><div class="phone sm"><img src="assets/img/s-rental-detail.png" alt="대관 신청 상세 화면"></div><div class="cap">인쇄·방문 없이 서명 후 신청서 출력</div></div>
+      <div class="rstep"><div class="rh"><span class="n">2</span>신청서 · 서명</div><div class="phone sm"><img src="assets/img/s-rental-detail.png" alt="대관 신청 상세 화면"></div><div class="cap">참가자 학번·이름만 입력 · 서명 후 신청서 출력</div></div>
       <div class="rstep"><div class="rh"><span class="n">3</span>지정 위치 4곳 촬영</div><div class="phone sm"><img src="assets/img/s-rental-return.png" alt="시설 반납 촬영 화면"></div><div class="cap">골대 좌·우 · 중앙 · 벤치 · 갤러리 업로드 불가</div></div>
       <div class="rstep"><div class="rh"><span class="n">4</span>대관팀 반납 확인</div><div class="phone sm"><img src="assets/img/s-admin-rental.png" alt="대관팀 반납 확인 화면"></div><div class="cap">AI 통과 시 자동 반납 · 미통과는 수동 확인</div></div>
     </div>
@@ -491,7 +491,7 @@ AI 주간 리포트는 버튼 하나로 이번 주 통계와 다음 주 점검 �
     </div>
   </div>
   <div class="foot"><span>4곳 촬영 → AI 비교 → 통과 시 자동 반납 · 미통과·미연결은 대관팀 수동 확인</span><span class="pg"></span></div>
-  <aside class="notes">총무과 재산관리과에서 들은 대관 문제입니다. 화면 네 개가 실제 앱입니다. 캘린더에서 30분 단위로 예약하고 다른 팀 예약 현황을 바로 보며, 신청서 인쇄와 방문 없이 휴대폰에서 서명합니다.
+  <aside class="notes">총무과 재산관리과에서 들은 대관 문제입니다. 화면 네 개가 실제 앱입니다. 캘린더에서 30분 단위로 예약하고 다른 팀 예약 현황을 바로 보며, 신청서 인쇄와 방문 없이 휴대폰에서 서명합니다. 참가자는 최소 인원만큼 학번과 이름만 적으면 되고, 메모 한 줄이면 AI가 행사명과 사유를 써 줍니다.
 반납은 사진 점검을 통과해야 끝납니다. 골대 좌우, 중앙, 벤치 네 곳에서 카메라로 직접 찍으면, 대관팀이 미리 찍어 둔 같은 자리 기준 사진과 AI가 비교해 쓰레기, 그물 파손, 장비 미반납을 잡아냅니다. 통과하면 자동 반납이고, 통과하지 못하거나 AI가 연결되지 않으면 대관팀이 확인합니다. 오른쪽 기준 사진 자리는 풋살장을 직접 찍은 사진으로 채웁니다.</aside>
 </div></section>
 
@@ -500,7 +500,7 @@ AI 주간 리포트는 버튼 하나로 이번 주 통계와 다음 주 점검 �
   <h2>완성도: 지금 열어 볼 수 있는 것과 숫자로 보여 줄 것</h2>
   <table class="check" style="font-size:30px">
     <tr><th>항목</th><th>상태</th><th>내용</th></tr>
-    <tr><td class="k">배포</td><td class="ok">동작</td><td>suwon-facility-management.pages.dev · 매 커밋마다 같은 주소 유지</td></tr>
+    <tr><td class="k">배포</td><td class="ok">동작</td><td>suwon-facility-management.pages.dev · AI 프록시·키 연결 완료 · 매 커밋 자동 배포</td></tr>
     <tr><td class="k">AI 미연결</td><td class="ok">동작</td><td>규칙 기반 추정으로 초안 · 시연 중단 없음</td></tr>
     <tr><td class="k">PWA</td><td class="ok">동작</td><td>홈 화면 설치 · "사진으로 신고" 바로가기 · 앱스토어 없음</td></tr>
     <tr><td class="k">데모 계정</td><td class="ok">동작</td><td>user1 · mid_2 · elec_mgr · admin (비밀번호 1234)</td></tr>
@@ -509,7 +509,7 @@ AI 주간 리포트는 버튼 하나로 이번 주 통계와 다음 주 점검 �
     <tr><td class="k">중복 전환</td><td><span class="blank">[빈칸]</span></td><td>중복 안내 → 관심 등록 전환 건수 · 가짜 중복 비율 함께</td></tr>
   </table>
   <div class="foot"><span>수원대학교 교내 시설관리 앱 · 팀 어쩌구</span><span class="pg"></span></div>
-  <aside class="notes">완성도를 두 줄로 나눴습니다. 위 네 줄은 지금 바로 열어 볼 수 있는 것입니다. 배포 주소, AI가 끊겨도 동작, PWA 설치, 데모 계정.
+  <aside class="notes">완성도를 두 줄로 나눴습니다. 위 네 줄은 지금 바로 열어 볼 수 있는 것입니다. 배포 주소와 실제로 연결된 AI, AI가 끊겨도 동작, PWA 설치, 데모 계정.
 아래 세 줄은 숫자로 보여 드릴 것입니다. 추정치가 아니라 실제 서버 데이터로 신고 작성 시간, AI 분류 유지율, 중복 전환을 재서 최종발표에서 숫자로 채우겠습니다. [측정 후 값을 채워 읽는다]</aside>
 </div></section>
 
