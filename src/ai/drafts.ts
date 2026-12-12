@@ -278,12 +278,21 @@ export async function draftRepairForm(r: IssueReport): Promise<RepairFormDraft> 
  * ──────────────────────────────────────────────────────────────── */
 export interface RentalDraft { eventName: string; reason: string; participantNotes: string; model: DraftModel }
 
+/** 글자 수 제한을 넘기면 단어(공백) 경계에서 자른다 — 단어 중간에서 끊기지 않게 */
+const cutAtWord = (text: string, max: number) => {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  const head = t.slice(0, max);
+  const sp = head.lastIndexOf(' ');
+  return (sp > max / 2 ? head.slice(0, sp) : head).trim();
+};
+
 export async function draftRentalApplication(input: { facilityName: string; teamName?: string; department?: string; count?: number; hint?: string }): Promise<RentalDraft> {
   const team = input.teamName?.trim() || input.department?.trim() || '학생 단체';
   const sport = input.facilityName.includes('테니스') ? '테니스' : '풋살';
   const hint = input.hint?.trim();
   const fb: RentalDraft = {
-    eventName: `${team} ${sport} ${hint ? hint.slice(0, 12) : '친선 경기'}`,
+    eventName: hint ? cutAtWord(hint, 24) : `${team} ${sport} 친선 경기`,
     reason: `${team} 구성원의 체력 증진과 친목 도모를 위한 ${sport} 활동입니다. ${hint ? `${hint}. ` : ''}사용 후 시설을 정리·반납하겠습니다.`,
     participantNotes: input.count ? `총 ${input.count}명 참가 예정 (명단 별도 기재)` : '참가자 명단 별도 기재',
     model: OFFLINE_TEMPLATE,
