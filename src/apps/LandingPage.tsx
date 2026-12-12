@@ -161,15 +161,15 @@ export default function LandingPage() {
         <div className={`${WRAP} py-16 sm:py-24`}>
           <SectionHead title="실제 캠퍼스 사진으로 시험했습니다"
             desc="캠퍼스에서 직접 찍은 사진에 AI로 파손 상황을 합성한 예시 사진입니다. 이 사진들로 AI 판독과 신고 흐름을 시험했습니다. 작은 사진을 누르면 크게 볼 수 있습니다." />
-          <div className="relative overflow-hidden rounded-2xl aspect-[4/3] sm:aspect-[21/9] bg-surface-3">
+          <div className="relative overflow-hidden rounded-2xl aspect-[3/2] bg-surface-3">
             <img key={CAMPUS_PHOTOS[photo].src} src={CAMPUS_PHOTOS[photo].src} alt={`수원대학교 ${CAMPUS_PHOTOS[photo].cap}`}
-              width={1000} height={667} decoding="async" className="photo-in absolute inset-0 w-full h-full object-cover" />
+              width={1000} height={667} decoding="async" className="photo-in absolute inset-0 w-full h-full object-contain" />
           </div>
           <ul className="mt-4 grid grid-cols-4 gap-3 lg:grid-cols-8" aria-label="캠퍼스 사진 고르기">
             {CAMPUS_PHOTOS.map((p, i) => (
               <li key={p.src}>
                 <button type="button" onClick={() => setPhoto(i)} aria-pressed={i === photo} aria-label={`${p.cap} 사진 보기`}
-                  className={`zoom press block w-full relative overflow-hidden rounded-xl aspect-[4/3] bg-surface-3 ring-offset-2 ring-offset-surface-2 ${i === photo ? 'ring-2' : 'ring-0'}`}
+                  className={`zoom press block w-full relative overflow-hidden rounded-xl aspect-[3/2] bg-surface-3 ring-offset-2 ring-offset-surface-2 ${i === photo ? 'ring-2' : 'ring-0'}`}
                   style={{ ['--tw-ring-color' as string]: NAVY }}>
                   <img src={p.src} alt="" width={1000} height={667} loading="lazy" decoding="async"
                     className={`absolute inset-0 w-full h-full object-cover ${i === photo ? '' : 'opacity-90'}`} />
