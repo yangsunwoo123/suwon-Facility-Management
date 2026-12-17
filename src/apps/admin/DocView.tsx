@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Printer, Download, Sparkles, Plus, Trash2, ChevronDown, ChevronUp, Mail } from 'lucide-react';
 import { TopBar, Segmented, Button, Card, Field, Input, Textarea, Badge } from '../../components/ui';
 import type { IssueReport } from '../../data/types';
@@ -224,17 +224,38 @@ export default function DocView({
               <span className="text-[12px] font-bold text-ink-3">미리보기 · {tab === 'gongmun' ? '시설보수 공문' : '시설보수신청서'}</span>
               <span className="text-[11px] text-ink-4">A4</span>
             </div>
-            <iframe
-              key={tab}
-              srcDoc={currentHtml}
-              sandbox=""
-              title="문서 미리보기"
-              className="w-full bg-white"
-              style={{ height: 'min(72vh, 900px)', border: 'none' }}
-            />
+            <A4Preview key={tab} html={currentHtml} />
           </Card>
         </Section>
       </div>
+    </div>
+  );
+}
+
+/** A4(210×297mm) 문서를 컨테이너 폭에 맞춰 축소해 보여주는 미리보기 — 폰에서도 한 장이 잘리지 않고 통째로 보인다 */
+const A4_W = 794; // 210mm @ 96dpi
+const A4_H = 1123; // 297mm @ 96dpi
+function A4Preview({ html }: { html: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => setScale(Math.min(1, el.clientWidth / A4_W));
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className="w-full overflow-hidden bg-surface-2" style={{ height: Math.round(A4_H * scale) + 16, padding: 8 }}>
+      <iframe
+        srcDoc={html}
+        sandbox=""
+        title="문서 미리보기"
+        className="bg-white shadow-card"
+        style={{ width: A4_W, height: A4_H, border: 'none', transform: `scale(${scale})`, transformOrigin: 'top left', display: 'block' }}
+      />
     </div>
   );
 }
